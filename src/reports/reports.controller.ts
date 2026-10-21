@@ -1,0 +1,125 @@
+import { Controller, Get, Post, Query, Body } from '@nestjs/common';
+import { ReportsService } from './reports.service';
+
+@Controller('reports')
+export class ReportsController {
+  constructor(private readonly reportsService: ReportsService) {}
+
+  @Get('periods')
+  getPeriods() {
+    return this.reportsService.getPeriods();
+  }
+
+  @Get('tech-wip')
+  getTechWip(
+    @Query('dealerId') dealerId?: string,
+    @Query('period') period?: string,
+  ) {
+    const id = dealerId ? parseInt(dealerId, 10) : undefined;
+    return this.reportsService.getTechWip(id, period);
+  }
+
+  @Get('technician-performance')
+  getTechnicianPerformance(
+    @Query('dealerId') dealerId?: string,
+    @Query('period') period?: string,
+  ) {
+    const id = dealerId ? parseInt(dealerId, 10) : undefined;
+    return this.reportsService.getTechnicianPerformance(id, period);
+  }
+
+  @Get('advisor-reports')
+  getAdvisorReports(
+    @Query('dealerId') dealerId?: string,
+    @Query('period') period?: string,
+  ) {
+    const id = dealerId ? parseInt(dealerId, 10) : undefined;
+    return this.reportsService.getAdvisorReports(id, period);
+  }
+
+  @Get('open-ro')
+  getOpenRo(
+    @Query('dealerId') dealerId?: string,
+    @Query('period') period?: string,
+  ) {
+    const id = dealerId ? parseInt(dealerId, 10) : undefined;
+    return this.reportsService.getOpenRo(id, period);
+  }
+
+  @Get('open-wty')
+  getOpenWty(
+    @Query('dealerId') dealerId?: string,
+    @Query('period') period?: string,
+  ) {
+    const id = dealerId ? parseInt(dealerId, 10) : undefined;
+    return this.reportsService.getOpenWty(id, period);
+  }
+
+  @Get('dept-labour')
+  getDeptLabour(
+    @Query('dealerId') dealerId?: string,
+    @Query('period') period?: string,
+  ) {
+    const id = dealerId ? parseInt(dealerId, 10) : undefined;
+    return this.reportsService.getDeptLabour(id, period);
+  }
+
+  @Get('non-prod')
+  getNonProd(
+    @Query('dealerId') dealerId?: string,
+    @Query('period') period?: string,
+  ) {
+    const id = dealerId ? parseInt(dealerId, 10) : undefined;
+    return this.reportsService.getNonProd(id, period);
+  }
+
+  @Get('parts-dept-performance')
+  getPartsDeptPerformance(
+    @Query('dealerId') dealerId?: string,
+    @Query('period') period?: string,
+  ) {
+    const id = dealerId ? parseInt(dealerId, 10) : undefined;
+    return this.reportsService.getPartsDeptPerformance(id, period);
+  }
+
+  @Get('parts-franchise-performance')
+  getPartsFranchisePerformance(
+    @Query('dealerId') dealerId?: string,
+    @Query('period') period?: string,
+  ) {
+    const id = dealerId ? parseInt(dealerId, 10) : undefined;
+    return this.reportsService.getPartsFranchisePerformance(id, period);
+  }
+
+  @Get('parts-pending')
+  getPartsPending(
+    @Query('dealerId') dealerId?: string,
+    @Query('period') period?: string,
+  ) {
+    const id = dealerId ? parseInt(dealerId, 10) : undefined;
+    return this.reportsService.getPartsPending(id, period);
+  }
+
+  @Get('parts-customer-sales')
+  getPartsCustomerSales(
+    @Query('dealerId') dealerId?: string,
+    @Query('period') period?: string,
+  ) {
+    const id = dealerId ? parseInt(dealerId, 10) : undefined;
+    return this.reportsService.getPartsCustomerSales(id, period);
+  }
+
+  @Get('parts-inventory')
+  getPartsInventory(
+    @Query('dealerId') dealerId?: string,
+    @Query('period') period?: string,
+  ) {
+    const id = dealerId ? parseInt(dealerId, 10) : undefined;
+    return this.reportsService.getPartsInventory(id, period);
+  }
+
+  @Post('sync')
+  syncData(@Body() body: any) {
+    return this.reportsService.syncFromSource(body);
+  }
+}

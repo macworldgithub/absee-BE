@@ -1,0 +1,87 @@
+{
+  "report": "Dept Labour Performance",
+  "period": "Oct 2026",
+  "salesMix": [
+    {
+      "category": "Customer",
+      "mixPercent": 54.21
+    },
+    {
+      "category": "Internal",
+      "mixPercent": 31.43
+    },
+    {
+      "category": "Warranty",
+      "mixPercent": 14.37
+    }
+  ],
+  "labourRates": [
+    {
+      "category": "Customer",
+      "effLabRate": 170.18,
+      "sellLabRate": 170.29
+    },
+    {
+      "category": "Internal",
+      "effLabRate": 124.33,
+      "sellLabRate": 140.0
+    },
+    {
+      "category": "Warranty",
+      "effLabRate": 165.86,
+      "sellLabRate": 139.13
+    },
+    {
+      "category": "Total",
+      "effLabRate": 169.97,
+      "sellLabRate": 152.0
+    }
+  ],
+  "categories": [
+    {
+      "category": "Customer",
+      "invoices": 2452,
+      "salesMix": "54.21%",
+      "clockHours": 1504.14,
+      "soldHours": 1728.6,
+      "labourSales": 294172.37,
+      "labourGP": 205920.66,
+      "labGPPercent": "70.0%",
+      "effectiveRate": 170.18,
+      "sellRate": 170.29
+    },
+    {
+      "category": "Internal",
+      "invoices": 1331,
+      "salesMix": "31.43%",
+      "clockHours": 1051.14,
+      "soldHours": 1371.79,
+      "labourSales": 170553.51,
+      "labourGP": 102332.11,
+      "labGPPercent": "60.0%",
+      "effectiveRate": 124.33,
+      "sellRate": 140.0
+    },
+    {
+      "category": "Warranty",
+      "invoices": 647,
+      "salesMix": "14.37%",
+      "clockHours": 637.54,
+      "soldHours": 470.0,
+      "labourSales": 77956.51,
+      "labourGP": 46773.91,
+      "labGPPercent": "60.0%",
+      "effectiveRate": 165.86,
+      "sellRate": 139.13
+    }
+  ],
+  "totals": {
+    "invoices": 4430,
+    "salesMix": "100.0%",
+    "clockHours": 3192.82,
+    "soldHours": 3570.39,
+    "labourSales": 542682.39,
+    "effectiveRate": 169.97,
+    "sellRate": 152.0
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "report": "Non-Prod Analysis",
+  "period": "Oct 2026",
+  "pieChart": [
+    {
+      "code": "CLEANING",
+      "hours": 45.23,
+      "dollars": 1825.77
+    },
+    {
+      "code": "TRAINING",
+      "hours": 15.63,
+      "dollars": 508.24
+    },
+    {
+      "code": "ROAD TEST",
+      "hours": 9.06,
+      "dollars": 420.76
+    },
+    {
+      "code": "OFFICE",
+      "hours": 2.27,
+      "dollars": 104.42
+    },
+    {
+      "code": "SS (NO DESC)",
+      "hours": 1.17,
+      "dollars": 53.82
+    }
+  ],
+  "totalNonProdHours": 73.36,
+  "totalNonProdDollars": 2913.01
+}

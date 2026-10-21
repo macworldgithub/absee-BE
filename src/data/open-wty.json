@@ -1,0 +1,123 @@
+{
+  "report": "Open Warranty Analysis",
+  "period": "Oct 2026",
+  "roTotalsByClaimStatus": {
+    "rows": [
+      {
+        "status": "Sub Time Expired",
+        "current": 38,
+        "age31_60": 52,
+        "age61_90": 55,
+        "age91_120": 28,
+        "over120": 46,
+        "total": 219
+      },
+      {
+        "status": "No Tech Clocking",
+        "current": 48,
+        "age31_60": 5,
+        "age61_90": 2,
+        "age91_120": 6,
+        "over120": 3,
+        "total": 64
+      },
+      {
+        "status": "Sub Due NOW",
+        "current": 33,
+        "age31_60": 4,
+        "age61_90": 2,
+        "age91_120": 0,
+        "over120": 2,
+        "total": 41
+      },
+      {
+        "status": "In Progress",
+        "current": 150,
+        "age31_60": 11,
+        "age61_90": 6,
+        "age91_120": 5,
+        "over120": 4,
+        "total": 176
+      }
+    ],
+    "grandTotal": {
+      "status": "Grand Total",
+      "current": 269,
+      "age31_60": 72,
+      "age61_90": 65,
+      "age91_120": 39,
+      "over120": 55,
+      "total": 500
+    },
+    "percentages": {
+      "status": "%",
+      "current": "53.8%",
+      "age31_60": "14.4%",
+      "age61_90": "13%",
+      "age91_120": "7.8%",
+      "over120": "11%",
+      "total": "100"
+    },
+    "pieChart": [
+      { "name": "Sub Time Expired", "pct": 43.8, "count": 219, "color": "#3366cc" },
+      { "name": "In Progress", "pct": 35.2, "count": 176, "color": "#109618" },
+      { "name": "No Tech Clocking", "pct": 12.8, "count": 64, "color": "#dc3912" },
+      { "name": "Sub Due NOW", "pct": 8.2, "count": 41, "color": "#ff9900" }
+    ]
+  },
+  "wtyCostByClaimStatus": {
+    "rows": [
+      {
+        "status": "Sub Time Expired",
+        "current": 15277.51,
+        "age31_60": 53011.90,
+        "age61_90": 35915.50,
+        "age91_120": 29306.26,
+        "over120": 57530.81,
+        "total": 191041.98
+      },
+      {
+        "status": "No Tech Clocking",
+        "current": 2418.16,
+        "age31_60": 107.22,
+        "age61_90": 0.00,
+        "age91_120": 3552.16,
+        "over120": 133.32,
+        "total": 6210.86
+      },
+      {
+        "status": "Sub Due NOW",
+        "current": 18494.13,
+        "age31_60": 2458.91,
+        "age61_90": 9148.72,
+        "age91_120": 0.00,
+        "over120": 6073.83,
+        "total": 36175.59
+      },
+      {
+        "status": "In Progress",
+        "current": 56566.32,
+        "age31_60": 58567.42,
+        "age61_90": 6049.91,
+        "age91_120": 12344.98,
+        "over120": 6006.06,
+        "total": 139533.69
+      }
+    ],
+    "grandTotal": {
+      "status": "Grand Total",
+      "current": 92756.12,
+      "age31_60": 114145.45,
+      "age61_90": 51114.13,
+      "age91_120": 45203.40,
+      "over120": 69744.02,
+      "total": 372962.12
+    },
+    "pieChart": [
+      { "name": "Sub Time Expired", "pct": 51.2, "amount": 191041.98, "color": "#3366cc" },
+      { "name": "In Progress", "pct": 37.4, "amount": 139533.69, "color": "#109618" },
+      { "name": "Sub Due NOW", "pct": 9.7, "amount": 36175.59, "color": "#ff9900" },
+      { "name": "No Tech Clocking", "pct": 1.7, "amount": 6210.86, "color": "#dc3912" }
+    ]
+  }
+}

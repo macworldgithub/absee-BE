@@ -1,0 +1,990 @@
+{
+  "report": "Tech WIP Hours",
+  "period": "Oct 2026",
+  "chartData": [
+    {
+      "techName": "Zero Clocking",
+      "closeWipDollars": 0.0,
+      "closeWipHours": 1.82
+    },
+    {
+      "techName": "CHEV PETERS",
+      "closeWipDollars": 1227.59,
+      "closeWipHours": 34.58
+    },
+    {
+      "techName": "Hayden Macapagal",
+      "closeWipDollars": 3346.65,
+      "closeWipHours": 99.9
+    },
+    {
+      "techName": "Joshua Sloan",
+      "closeWipDollars": 588.48,
+      "closeWipHours": 18.39
+    },
+    {
+      "techName": "PRICE DANIEL",
+      "closeWipDollars": 664.5,
+      "closeWipHours": 22.15
+    },
+    {
+      "techName": "VINSTAN JOSEPH",
+      "closeWipDollars": 1174.2,
+      "closeWipHours": 30.9
+    },
+    {
+      "techName": "Mark Anthony Can",
+      "closeWipDollars": 3160.73,
+      "closeWipHours": 94.35
+    },
+    {
+      "techName": "Matthew Merrick",
+      "closeWipDollars": 26.25,
+      "closeWipHours": 0.75
+    },
+    {
+      "techName": "Nikhil Bhatia",
+      "closeWipDollars": 1928.16,
+      "closeWipHours": 53.56
+    },
+    {
+      "techName": "Deepanshu Rawal",
+      "closeWipDollars": 401.28,
+      "closeWipHours": 10.56
+    },
+    {
+      "techName": "Justin Ira Garay",
+      "closeWipDollars": 2775.9,
+      "closeWipHours": 92.53
+    },
+    {
+      "techName": "Wedamuni Perera",
+      "closeWipDollars": 456.32,
+      "closeWipHours": 14.72
+    },
+    {
+      "techName": "Lidhamulage De S",
+      "closeWipDollars": 1108.14,
+      "closeWipHours": 30.36
+    },
+    {
+      "techName": "Wooseok Seo",
+      "closeWipDollars": 307.44,
+      "closeWipHours": 7.32
+    },
+    {
+      "techName": "Inderjeet Singh",
+      "closeWipDollars": 145.8,
+      "closeWipHours": 4.86
+    },
+    {
+      "techName": "Roshan Walter Di",
+      "closeWipDollars": 1078.88,
+      "closeWipHours": 28.77
+    },
+    {
+      "techName": "Matthew Heereman",
+      "closeWipDollars": 249.24,
+      "closeWipHours": 8.04
+    },
+    {
+      "techName": "Keenan Witeri",
+      "closeWipDollars": 356.8,
+      "closeWipHours": 22.3
+    },
+    {
+      "techName": "William Baniaga",
+      "closeWipDollars": 8077.44,
+      "closeWipHours": 168.28
+    },
+    {
+      "techName": "Joshua Mears",
+      "closeWipDollars": 921.96,
+      "closeWipHours": 23.64
+    },
+    {
+      "techName": "Guy Mehegan",
+      "closeWipDollars": 1992.54,
+      "closeWipHours": 60.38
+    },
+    {
+      "techName": "Jack Boyle",
+      "closeWipDollars": 6203.64,
+      "closeWipHours": 182.46
+    },
+    {
+      "techName": "Don Jiego Adrian",
+      "closeWipDollars": 238.5,
+      "closeWipHours": 6.36
+    },
+    {
+      "techName": "Zero clocking",
+      "closeWipDollars": 0.0,
+      "closeWipHours": 0.0
+    },
+    {
+      "techName": "John Masinades",
+      "closeWipDollars": 3745.32,
+      "closeWipHours": 81.42
+    },
+    {
+      "techName": "Luke Chandler",
+      "closeWipDollars": 1302.0,
+      "closeWipHours": 37.2
+    },
+    {
+      "techName": "MCWATERS SIMON J",
+      "closeWipDollars": 381.76,
+      "closeWipHours": 11.93
+    },
+    {
+      "techName": "MUIR ZACHARY",
+      "closeWipDollars": 0.0,
+      "closeWipHours": 0.0
+    },
+    {
+      "techName": "Frank Palumbo",
+      "closeWipDollars": 560.24,
+      "closeWipHours": 11.92
+    },
+    {
+      "techName": "Glenn Punch",
+      "closeWipDollars": 430.1,
+      "closeWipHours": 9.35
+    },
+    {
+      "techName": "Gihan Aruna Liya",
+      "closeWipDollars": 879.84,
+      "closeWipHours": 18.33
+    },
+    {
+      "techName": "Chunhyun Jung",
+      "closeWipDollars": 3899.67,
+      "closeWipHours": 90.69
+    },
+    {
+      "techName": "Joeven Malimban",
+      "closeWipDollars": 1492.66,
+      "closeWipHours": 38.63
+    },
+    {
+      "techName": "Allan Mora",
+      "closeWipDollars": 296.76,
+      "closeWipHours": 7.68
+    },
+    {
+      "techName": "Marlowe Blanco",
+      "closeWipDollars": 601.24,
+      "closeWipHours": 15.56
+    },
+    {
+      "techName": "Rudolph Malinao",
+      "closeWipDollars": 335.72,
+      "closeWipHours": 8.72
+    },
+    {
+      "techName": "Romeo Gazzingan",
+      "closeWipDollars": 242.27,
+      "closeWipHours": 6.27
+    },
+    {
+      "techName": "Michael Geneta",
+      "closeWipDollars": 1347.1,
+      "closeWipHours": 35.45
+    },
+    {
+      "techName": "Jason Quinones",
+      "closeWipDollars": 2387.92,
+      "closeWipHours": 62.84
+    },
+    {
+      "techName": "Ferdinand De Jua",
+      "closeWipDollars": 443.08,
+      "closeWipHours": 11.66
+    },
+    {
+      "techName": "Rompil Carpio",
+      "closeWipDollars": 2164.23,
+      "closeWipHours": 56.01
+    },
+    {
+      "techName": "Varun Joshi",
+      "closeWipDollars": 86.21,
+      "closeWipHours": 2.33
+    },
+    {
+      "techName": "Iggy Acompanado",
+      "closeWipDollars": 369.72,
+      "closeWipHours": 10.27
+    },
+    {
+      "techName": "Joenas Mahinay J",
+      "closeWipDollars": 1163.6,
+      "closeWipHours": 29.09
+    },
+    {
+      "techName": "Ruel Del Leola",
+      "closeWipDollars": 1493.55,
+      "closeWipHours": 33.19
+    },
+    {
+      "techName": "Arnold Carillo",
+      "closeWipDollars": 857.2,
+      "closeWipHours": 21.43
+    },
+    {
+      "techName": "Alex Mapagdalita",
+      "closeWipDollars": 2870.0,
+      "closeWipHours": 57.4
+    },
+    {
+      "techName": "William Daniels",
+      "closeWipDollars": 462.08,
+      "closeWipHours": 12.16
+    },
+    {
+      "techName": "Sharvin Narayana",
+      "closeWipDollars": 90.82,
+      "closeWipHours": 2.39
+    },
+    {
+      "techName": "Lovepreet Singh",
+      "closeWipDollars": 3168.64,
+      "closeWipHours": 49.51
+    },
+    {
+      "techName": "Adam Johns",
+      "closeWipDollars": 787.61,
+      "closeWipHours": 19.21
+    },
+    {
+      "techName": "Olivia Nelson",
+      "closeWipDollars": 14.4,
+      "closeWipHours": 0.3
+    },
+    {
+      "techName": "Phuong Lam",
+      "closeWipDollars": 1370.95,
+      "closeWipHours": 39.17
+    }
+  ],
+  "technicians": [
+    {
+      "techNo": "0002",
+      "techName": "Zero Clocking",
+      "location": "Cranbourne Hyundai & Chery",
+      "classification": "Technician",
+      "allocation": 100,
+      "openWipHours": 1.92,
+      "closeWipHours": 1.82,
+      "change": -0.1,
+      "closeWipDollars": 0.0,
+      "unappHours": 0.0,
+      "unappDollars": 0.0
+    },
+    {
+      "techNo": "2069",
+      "techName": "CHEV PETERS",
+      "location": "Cranbourne Hyundai & Chery",
+      "classification": "Master Technician",
+      "allocation": 100,
+      "openWipHours": 33.08,
+      "closeWipHours": 34.58,
+      "change": 1.5,
+      "closeWipDollars": 1227.59,
+      "unappHours": 9.91,
+      "unappDollars": 351.81
+    },
+    {
+      "techNo": "3288",
+      "techName": "Hayden Macapagal",
+      "location": "Cranbourne Hyundai & Chery",
+      "classification": "Technician",
+      "allocation": 100,
+      "openWipHours": 56.89,
+      "closeWipHours": 99.9,
+      "change": 43.01,
+      "closeWipDollars": 3346.65,
+      "unappHours": 4.95,
+      "unappDollars": 165.83
+    },
+    {
+      "techNo": "4347",
+      "techName": "Joshua Sloan",
+      "location": "Cranbourne Hyundai & Chery",
+      "classification": null,
+      "allocation": 100,
+      "openWipHours": 25.33,
+      "closeWipHours": 18.39,
+      "change": -6.94,
+      "closeWipDollars": 588.48,
+      "unappHours": -15.38,
+      "unappDollars": -492.16
+    },
+    {
+      "techNo": "4415",
+      "techName": "PRICE DANIEL",
+      "location": "Cranbourne Hyundai & Chery",
+      "classification": "PD Technician",
+      "allocation": 100,
+      "openWipHours": 10.52,
+      "closeWipHours": 22.15,
+      "change": 11.63,
+      "closeWipDollars": 664.5,
+      "unappHours": -3.25,
+      "unappDollars": -97.5
+    },
+    {
+      "techNo": "4418",
+      "techName": "VINSTAN JOSEPH",
+      "location": "Cranbourne Hyundai & Chery",
+      "classification": "Used Technician",
+      "allocation": 100,
+      "openWipHours": 24.08,
+      "closeWipHours": 30.9,
+      "change": 6.82,
+      "closeWipDollars": 1174.2,
+      "unappHours": -2.28,
+      "unappDollars": -86.64
+    },
+    {
+      "techNo": "4483",
+      "techName": "Mark Anthony Can",
+      "location": "Cranbourne Hyundai & Chery",
+      "classification": "Technician",
+      "allocation": 100,
+      "openWipHours": 76.27,
+      "closeWipHours": 94.35,
+      "change": 18.08,
+      "closeWipDollars": 3160.73,
+      "unappHours": 4.05,
+      "unappDollars": 135.68
+    },
+    {
+      "techNo": "4486",
+      "techName": "Matthew Merrick",
+      "location": "Cranbourne Hyundai & Chery",
+      "classification": null,
+      "allocation": 100,
+      "openWipHours": 0.75,
+      "closeWipHours": 0.75,
+      "change": 0.0,
+      "closeWipDollars": 26.25,
+      "unappHours": 3.08,
+      "unappDollars": 107.8
+    },
+    {
+      "techNo": "4489",
+      "techName": "Nikhil Bhatia",
+      "location": "Cranbourne Hyundai & Chery",
+      "classification": "Technician",
+      "allocation": 100,
+      "openWipHours": 43.09,
+      "closeWipHours": 53.56,
+      "change": 10.47,
+      "closeWipDollars": 1928.16,
+      "unappHours": 2.5,
+      "unappDollars": 90.0
+    },
+    {
+      "techNo": "4490",
+      "techName": "Deepanshu Rawal",
+      "location": "Cranbourne Hyundai & Chery",
+      "classification": "Technician",
+      "allocation": 100,
+      "openWipHours": 5.36,
+      "closeWipHours": 10.56,
+      "change": 5.2,
+      "closeWipDollars": 401.28,
+      "unappHours": -25.11,
+      "unappDollars": -954.18
+    },
+    {
+      "techNo": "4495",
+      "techName": "Justin Ira Garay",
+      "location": "Cranbourne Hyundai & Chery",
+      "classification": "Technician",
+      "allocation": 100,
+      "openWipHours": 66.07,
+      "closeWipHours": 92.53,
+      "change": 26.46,
+      "closeWipDollars": 2775.9,
+      "unappHours": 1.0,
+      "unappDollars": 30.0
+    },
+    {
+      "techNo": "4497",
+      "techName": "Wedamuni Perera",
+      "location": "Cranbourne Hyundai & Chery",
+      "classification": null,
+      "allocation": 100,
+      "openWipHours": 9.16,
+      "closeWipHours": 14.72,
+      "change": 5.56,
+      "closeWipDollars": 456.32,
+      "unappHours": 6.65,
+      "unappDollars": 206.15
+    },
+    {
+      "techNo": "4499",
+      "techName": "Lidhamulage De S",
+      "location": "Cranbourne Hyundai & Chery",
+      "classification": "Supervisor",
+      "allocation": 100,
+      "openWipHours": 30.36,
+      "closeWipHours": 30.36,
+      "change": 0.0,
+      "closeWipDollars": 1108.14,
+      "unappHours": 0.0,
+      "unappDollars": 0.0
+    },
+    {
+      "techNo": "4500",
+      "techName": "Wooseok Seo",
+      "location": "Cranbourne Hyundai & Chery",
+      "classification": "Master Technician",
+      "allocation": 100,
+      "openWipHours": 7.32,
+      "closeWipHours": 7.32,
+      "change": 0.0,
+      "closeWipDollars": 307.44,
+      "unappHours": 0.0,
+      "unappDollars": 0.0
+    },
+    {
+      "techNo": "4505",
+      "techName": "Inderjeet Singh",
+      "location": "Cranbourne Hyundai & Chery",
+      "classification": "Technician",
+      "allocation": 100,
+      "openWipHours": 3.33,
+      "closeWipHours": 4.86,
+      "change": 1.53,
+      "closeWipDollars": 145.8,
+      "unappHours": 9.59,
+      "unappDollars": 287.7
+    },
+    {
+      "techNo": "4515",
+      "techName": "Roshan Walter Di",
+      "location": "Cranbourne Hyundai & Chery",
+      "classification": null,
+      "allocation": 100,
+      "openWipHours": 7.95,
+      "closeWipHours": 28.77,
+      "change": 20.82,
+      "closeWipDollars": 1078.88,
+      "unappHours": 37.0,
+      "unappDollars": 1387.5
+    },
+    {
+      "techNo": "4517",
+      "techName": "Matthew Heereman",
+      "location": "Cranbourne Hyundai & Chery",
+      "classification": null,
+      "allocation": 100,
+      "openWipHours": 5.73,
+      "closeWipHours": 8.04,
+      "change": 2.31,
+      "closeWipDollars": 249.24,
+      "unappHours": 12.9,
+      "unappDollars": 399.9
+    },
+    {
+      "techNo": "4518",
+      "techName": "Keenan Witeri",
+      "location": "Cranbourne Hyundai & Chery",
+      "classification": null,
+      "allocation": 100,
+      "openWipHours": 19.54,
+      "closeWipHours": 22.3,
+      "change": 2.76,
+      "closeWipDollars": 356.8,
+      "unappHours": -4.31,
+      "unappDollars": -68.96
+    },
+    {
+      "techNo": "4520",
+      "techName": "William Baniaga",
+      "location": "Cranbourne Hyundai & Chery",
+      "classification": null,
+      "allocation": 100,
+      "openWipHours": 104.15,
+      "closeWipHours": 168.28,
+      "change": 64.13,
+      "closeWipDollars": 8077.44,
+      "unappHours": -3.25,
+      "unappDollars": -156.0
+    },
+    {
+      "techNo": "4524",
+      "techName": "Joshua Mears",
+      "location": "Cranbourne Hyundai & Chery",
+      "classification": null,
+      "allocation": 100,
+      "openWipHours": 15.77,
+      "closeWipHours": 23.64,
+      "change": 7.87,
+      "closeWipDollars": 921.96,
+      "unappHours": 8.54,
+      "unappDollars": 333.06
+    },
+    {
+      "techNo": "4526",
+      "techName": "Guy Mehegan",
+      "location": "Cranbourne Hyundai & Chery",
+      "classification": null,
+      "allocation": 100,
+      "openWipHours": 5.6,
+      "closeWipHours": 60.38,
+      "change": 54.78,
+      "closeWipDollars": 1992.54,
+      "unappHours": 7.6,
+      "unappDollars": 250.8
+    },
+    {
+      "techNo": "4998",
+      "techName": "Jack Boyle",
+      "location": "Cranbourne Hyundai & Chery",
+      "classification": "4th Year",
+      "allocation": 100,
+      "openWipHours": 153.21,
+      "closeWipHours": 182.46,
+      "change": 29.25,
+      "closeWipDollars": 6203.64,
+      "unappHours": 20.8,
+      "unappDollars": 707.2
+    },
+    {
+      "techNo": "4999",
+      "techName": "Don Jiego Adrian",
+      "location": "Cranbourne Hyundai & Chery",
+      "classification": "Technician",
+      "allocation": 100,
+      "openWipHours": 6.36,
+      "closeWipHours": 6.36,
+      "change": 0.0,
+      "closeWipDollars": 238.5,
+      "unappHours": 0.0,
+      "unappDollars": 0.0
+    },
+    {
+      "techNo": "0002",
+      "techName": "Zero clocking",
+      "location": "Booran Cheltenham",
+      "classification": "Technician",
+      "allocation": 100,
+      "openWipHours": 0.0,
+      "closeWipHours": 0.0,
+      "change": 0.0,
+      "closeWipDollars": 0.0,
+      "unappHours": -4.71,
+      "unappDollars": 0.0
+    },
+    {
+      "techNo": "1811",
+      "techName": "John Masinades",
+      "location": "Booran Cheltenham",
+      "classification": "Technician",
+      "allocation": 100,
+      "openWipHours": 98.61,
+      "closeWipHours": 81.42,
+      "change": -17.19,
+      "closeWipDollars": 3745.32,
+      "unappHours": 0.76,
+      "unappDollars": 34.96
+    },
+    {
+      "techNo": "1814",
+      "techName": "Luke Chandler",
+      "location": "Booran Cheltenham",
+      "classification": "Technician",
+      "allocation": 100,
+      "openWipHours": 26.59,
+      "closeWipHours": 37.2,
+      "change": 10.61,
+      "closeWipDollars": 1302.0,
+      "unappHours": -0.31,
+      "unappDollars": -10.85
+    },
+    {
+      "techNo": "2431",
+      "techName": "MCWATERS SIMON J",
+      "location": "Booran Cheltenham",
+      "classification": "PD Technician",
+      "allocation": 100,
+      "openWipHours": 16.22,
+      "closeWipHours": 11.93,
+      "change": -4.29,
+      "closeWipDollars": 381.76,
+      "unappHours": 1.35,
+      "unappDollars": 43.2
+    },
+    {
+      "techNo": "2437",
+      "techName": "MUIR ZACHARY",
+      "location": "Booran Cheltenham",
+      "classification": "Technician",
+      "allocation": 100,
+      "openWipHours": 0.9,
+      "closeWipHours": 0.0,
+      "change": -0.9,
+      "closeWipDollars": 0.0,
+      "unappHours": 0.0,
+      "unappDollars": 0.0
+    },
+    {
+      "techNo": "2495",
+      "techName": "Frank Palumbo",
+      "location": "Booran Cheltenham",
+      "classification": "Used Technician",
+      "allocation": 100,
+      "openWipHours": 7.1,
+      "closeWipHours": 11.92,
+      "change": 4.82,
+      "closeWipDollars": 560.24,
+      "unappHours": 3.5,
+      "unappDollars": 164.5
+    },
+    {
+      "techNo": "2500",
+      "techName": "Glenn Punch",
+      "location": "Booran Cheltenham",
+      "classification": "Master Technician",
+      "allocation": 100,
+      "openWipHours": 16.67,
+      "closeWipHours": 9.35,
+      "change": -7.32,
+      "closeWipDollars": 430.1,
+      "unappHours": 0.0,
+      "unappDollars": 0.0
+    },
+    {
+      "techNo": "2608",
+      "techName": "Gihan Aruna Liya",
+      "location": "Booran Cheltenham",
+      "classification": "Used Technician",
+      "allocation": 100,
+      "openWipHours": 8.92,
+      "closeWipHours": 18.33,
+      "change": 9.41,
+      "closeWipDollars": 879.84,
+      "unappHours": -0.2,
+      "unappDollars": -9.6
+    },
+    {
+      "techNo": "2613",
+      "techName": "Chunhyun Jung",
+      "location": "Booran Cheltenham",
+      "classification": "Master Technician",
+      "allocation": 100,
+      "openWipHours": 145.8,
+      "closeWipHours": 90.69,
+      "change": -55.11,
+      "closeWipDollars": 3899.67,
+      "unappHours": 0.67,
+      "unappDollars": 28.81
+    },
+    {
+      "techNo": "2620",
+      "techName": "Joeven Malimban",
+      "location": "Booran Cheltenham",
+      "classification": "Technician",
+      "allocation": 100,
+      "openWipHours": 40.89,
+      "closeWipHours": 38.63,
+      "change": -2.26,
+      "closeWipDollars": 1492.66,
+      "unappHours": -2.89,
+      "unappDollars": -111.67
+    },
+    {
+      "techNo": "2621",
+      "techName": "Allan Mora",
+      "location": "Booran Cheltenham",
+      "classification": "Technician",
+      "allocation": 100,
+      "openWipHours": 7.21,
+      "closeWipHours": 7.68,
+      "change": 0.47,
+      "closeWipDollars": 296.76,
+      "unappHours": -3.67,
+      "unappDollars": -141.81
+    },
+    {
+      "techNo": "2622",
+      "techName": "Marlowe Blanco",
+      "location": "Booran Cheltenham",
+      "classification": "Technician",
+      "allocation": 100,
+      "openWipHours": 5.71,
+      "closeWipHours": 15.56,
+      "change": 9.85,
+      "closeWipDollars": 601.24,
+      "unappHours": 0.79,
+      "unappDollars": 30.53
+    },
+    {
+      "techNo": "2628",
+      "techName": "Rudolph Malinao",
+      "location": "Booran Cheltenham",
+      "classification": "Technician",
+      "allocation": 100,
+      "openWipHours": 15.34,
+      "closeWipHours": 8.72,
+      "change": -6.62,
+      "closeWipDollars": 335.72,
+      "unappHours": -2.62,
+      "unappDollars": -100.87
+    },
+    {
+      "techNo": "2629",
+      "techName": "Romeo Gazzingan",
+      "location": "Booran Cheltenham",
+      "classification": "Technician",
+      "allocation": 100,
+      "openWipHours": 8.27,
+      "closeWipHours": 6.27,
+      "change": -2.0,
+      "closeWipDollars": 242.27,
+      "unappHours": -2.44,
+      "unappDollars": -94.28
+    },
+    {
+      "techNo": "2639",
+      "techName": "Michael Geneta",
+      "location": "Booran Cheltenham",
+      "classification": "Technician",
+      "allocation": 100,
+      "openWipHours": 61.17,
+      "closeWipHours": 35.45,
+      "change": -25.72,
+      "closeWipDollars": 1347.1,
+      "unappHours": -8.11,
+      "unappDollars": -308.18
+    },
+    {
+      "techNo": "2640",
+      "techName": "Jason Quinones",
+      "location": "Booran Cheltenham",
+      "classification": "Technician",
+      "allocation": 100,
+      "openWipHours": 53.72,
+      "closeWipHours": 62.84,
+      "change": 9.12,
+      "closeWipDollars": 2387.92,
+      "unappHours": 0.64,
+      "unappDollars": 24.32
+    },
+    {
+      "techNo": "2641",
+      "techName": "Ferdinand De Jua",
+      "location": "Booran Cheltenham",
+      "classification": "Technician",
+      "allocation": 100,
+      "openWipHours": 14.1,
+      "closeWipHours": 11.66,
+      "change": -2.44,
+      "closeWipDollars": 443.08,
+      "unappHours": 0.92,
+      "unappDollars": 34.96
+    },
+    {
+      "techNo": "2642",
+      "techName": "Rompil Carpio",
+      "location": "Booran Cheltenham",
+      "classification": "Technician",
+      "allocation": 100,
+      "openWipHours": 33.51,
+      "closeWipHours": 56.01,
+      "change": 22.5,
+      "closeWipDollars": 2164.23,
+      "unappHours": -6.37,
+      "unappDollars": -246.14
+    },
+    {
+      "techNo": "2649",
+      "techName": "Varun Joshi",
+      "location": "Booran Cheltenham",
+      "classification": "Technician",
+      "allocation": 100,
+      "openWipHours": 4.71,
+      "closeWipHours": 2.33,
+      "change": -2.38,
+      "closeWipDollars": 86.21,
+      "unappHours": 0.0,
+      "unappDollars": 0.0
+    },
+    {
+      "techNo": "2660",
+      "techName": "Iggy Acompanado",
+      "location": "Booran Cheltenham",
+      "classification": "PD Technician",
+      "allocation": 100,
+      "openWipHours": 28.18,
+      "closeWipHours": 10.27,
+      "change": -17.91,
+      "closeWipDollars": 369.72,
+      "unappHours": -2.48,
+      "unappDollars": -89.28
+    },
+    {
+      "techNo": "2661",
+      "techName": "Joenas Mahinay J",
+      "location": "Booran Cheltenham",
+      "classification": "Technician",
+      "allocation": 100,
+      "openWipHours": 39.18,
+      "closeWipHours": 29.09,
+      "change": -10.09,
+      "closeWipDollars": 1163.6,
+      "unappHours": 0.11,
+      "unappDollars": 4.4
+    },
+    {
+      "techNo": "2665",
+      "techName": "Ruel Del Leola",
+      "location": "Booran Cheltenham",
+      "classification": "Technician",
+      "allocation": 100,
+      "openWipHours": 36.13,
+      "closeWipHours": 33.19,
+      "change": -2.94,
+      "closeWipDollars": 1493.55,
+      "unappHours": -6.38,
+      "unappDollars": -287.1
+    },
+    {
+      "techNo": "2672",
+      "techName": "Arnold Carillo",
+      "location": "Booran Cheltenham",
+      "classification": "Technician",
+      "allocation": 100,
+      "openWipHours": 25.86,
+      "closeWipHours": 21.43,
+      "change": -4.43,
+      "closeWipDollars": 857.2,
+      "unappHours": 0.0,
+      "unappDollars": 0.0
+    },
+    {
+      "techNo": "2676",
+      "techName": "Alex Mapagdalita",
+      "location": "Booran Cheltenham",
+      "classification": "Foreman",
+      "allocation": 100,
+      "openWipHours": 69.92,
+      "closeWipHours": 57.4,
+      "change": -12.52,
+      "closeWipDollars": 2870.0,
+      "unappHours": 5.49,
+      "unappDollars": 274.5
+    },
+    {
+      "techNo": "2997",
+      "techName": "William Daniels",
+      "location": "Booran Cheltenham",
+      "classification": "1st Year",
+      "allocation": 100,
+      "openWipHours": 7.6,
+      "closeWipHours": 12.16,
+      "change": 4.56,
+      "closeWipDollars": 462.08,
+      "unappHours": -0.1,
+      "unappDollars": -3.8
+    },
+    {
+      "techNo": "2998",
+      "techName": "Sharvin Narayana",
+      "location": "Booran Cheltenham",
+      "classification": "1st Year",
+      "allocation": 100,
+      "openWipHours": 2.1,
+      "closeWipHours": 2.39,
+      "change": 0.29,
+      "closeWipDollars": 90.82,
+      "unappHours": 0.27,
+      "unappDollars": 10.26
+    },
+    {
+      "techNo": "5467",
+      "techName": "Lovepreet Singh",
+      "location": "Booran Cheltenham",
+      "classification": "Technician",
+      "allocation": 100,
+      "openWipHours": 106.44,
+      "closeWipHours": 49.51,
+      "change": -56.93,
+      "closeWipDollars": 3168.64,
+      "unappHours": 0.29,
+      "unappDollars": 18.56
+    },
+    {
+      "techNo": "5476",
+      "techName": "Adam Johns",
+      "location": "Booran Cheltenham",
+      "classification": "4th Year",
+      "allocation": 100,
+      "openWipHours": 13.54,
+      "closeWipHours": 19.21,
+      "change": 5.67,
+      "closeWipDollars": 787.61,
+      "unappHours": -3.66,
+      "unappDollars": -150.06
+    },
+    {
+      "techNo": "5481",
+      "techName": "Olivia Nelson",
+      "location": "Booran Cheltenham",
+      "classification": "Technician",
+      "allocation": 100,
+      "openWipHours": 0.3,
+      "closeWipHours": 0.3,
+      "change": 0.0,
+      "closeWipDollars": 14.4,
+      "unappHours": 0.0,
+      "unappDollars": 0.0
+    },
+    {
+      "techNo": "8576",
+      "techName": "Phuong Lam",
+      "location": "Booran Cheltenham",
+      "classification": "Technician",
+      "allocation": 100,
+      "openWipHours": 44.51,
+      "closeWipHours": 39.17,
+      "change": -5.34,
+      "closeWipDollars": 1370.95,
+      "unappHours": -3.41,
+      "unappDollars": -119.35
+    }
+  ],
+  "dealerships": [
+    {
+      "name": "Cranbourne Hyundai & Chery",
+      "openWipHours": 711.84,
+      "closeWipHours": 1016.98,
+      "change": 305.14,
+      "closeWipDollars": 36430.4,
+      "unappHours": 74.99,
+      "unappDollars": 2597.99
+    },
+    {
+      "name": "Booran Cheltenham",
+      "openWipHours": 939.2,
+      "closeWipHours": 780.11,
+      "change": -159.09,
+      "closeWipDollars": 33244.7,
+      "unappHours": -32.56,
+      "unappDollars": -1003.99
+    }
+  ],
+  "totals": {
+    "openWipHours": 1651.04,
+    "closeWipHours": 1797.09,
+    "change": 146.05,
+    "closeWipDollars": 69675.1,
+    "unappHours": 42.43,
+    "unappDollars": 1594.0
+  }
+}
