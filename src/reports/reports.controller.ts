@@ -14,108 +14,120 @@ export class ReportsController {
   getTechWip(
     @Query('dealerId') dealerId?: string,
     @Query('period') period?: string,
+    @Query() query?: Record<string, string>,
   ) {
     const id = dealerId ? parseInt(dealerId, 10) : undefined;
-    return this.reportsService.getTechWip(id, period);
+    return this.reportsService.getTechWip(id, period, query);
   }
 
   @Get('technician-performance')
   getTechnicianPerformance(
     @Query('dealerId') dealerId?: string,
     @Query('period') period?: string,
+    @Query() query?: Record<string, string>,
   ) {
     const id = dealerId ? parseInt(dealerId, 10) : undefined;
-    return this.reportsService.getTechnicianPerformance(id, period);
+    return this.reportsService.getTechnicianPerformance(id, period, query);
   }
 
   @Get('advisor-reports')
   getAdvisorReports(
     @Query('dealerId') dealerId?: string,
     @Query('period') period?: string,
+    @Query() query?: Record<string, string>,
   ) {
     const id = dealerId ? parseInt(dealerId, 10) : undefined;
-    return this.reportsService.getAdvisorReports(id, period);
+    return this.reportsService.getAdvisorReports(id, period, query);
   }
 
   @Get('open-ro')
   getOpenRo(
     @Query('dealerId') dealerId?: string,
     @Query('period') period?: string,
+    @Query() query?: Record<string, string>,
   ) {
     const id = dealerId ? parseInt(dealerId, 10) : undefined;
-    return this.reportsService.getOpenRo(id, period);
+    return this.reportsService.getOpenRo(id, period, query);
   }
 
   @Get('open-wty')
   getOpenWty(
     @Query('dealerId') dealerId?: string,
     @Query('period') period?: string,
+    @Query() query?: Record<string, string>,
   ) {
     const id = dealerId ? parseInt(dealerId, 10) : undefined;
-    return this.reportsService.getOpenWty(id, period);
+    return this.reportsService.getOpenWty(id, period, query);
   }
 
   @Get('dept-labour')
   getDeptLabour(
     @Query('dealerId') dealerId?: string,
     @Query('period') period?: string,
+    @Query() query?: Record<string, string>,
   ) {
     const id = dealerId ? parseInt(dealerId, 10) : undefined;
-    return this.reportsService.getDeptLabour(id, period);
+    return this.reportsService.getDeptLabour(id, period, query);
   }
 
   @Get('non-prod')
   getNonProd(
     @Query('dealerId') dealerId?: string,
     @Query('period') period?: string,
+    @Query() query?: Record<string, string>,
   ) {
     const id = dealerId ? parseInt(dealerId, 10) : undefined;
-    return this.reportsService.getNonProd(id, period);
+    return this.reportsService.getNonProd(id, period, query);
   }
 
   @Get('parts-dept-performance')
   getPartsDeptPerformance(
     @Query('dealerId') dealerId?: string,
     @Query('period') period?: string,
+    @Query() query?: Record<string, string>,
   ) {
     const id = dealerId ? parseInt(dealerId, 10) : undefined;
-    return this.reportsService.getPartsDeptPerformance(id, period);
+    return this.reportsService.getPartsDeptPerformance(id, period, query);
   }
 
   @Get('parts-franchise-performance')
   getPartsFranchisePerformance(
     @Query('dealerId') dealerId?: string,
     @Query('period') period?: string,
+    @Query() query?: Record<string, string>,
   ) {
     const id = dealerId ? parseInt(dealerId, 10) : undefined;
-    return this.reportsService.getPartsFranchisePerformance(id, period);
+    return this.reportsService.getPartsFranchisePerformance(id, period, query);
   }
 
   @Get('parts-pending')
   getPartsPending(
     @Query('dealerId') dealerId?: string,
     @Query('period') period?: string,
+    @Query() query?: Record<string, string>,
   ) {
     const id = dealerId ? parseInt(dealerId, 10) : undefined;
-    return this.reportsService.getPartsPending(id, period);
+    return this.reportsService.getPartsPending(id, period, query);
   }
 
   @Get('parts-customer-sales')
   getPartsCustomerSales(
     @Query('dealerId') dealerId?: string,
     @Query('period') period?: string,
+    @Query() query?: Record<string, string>,
   ) {
     const id = dealerId ? parseInt(dealerId, 10) : undefined;
-    return this.reportsService.getPartsCustomerSales(id, period);
+    return this.reportsService.getPartsCustomerSales(id, period, query);
   }
 
   @Get('parts-inventory')
   getPartsInventory(
     @Query('dealerId') dealerId?: string,
     @Query('period') period?: string,
+    @Query() query?: Record<string, string>,
   ) {
     const id = dealerId ? parseInt(dealerId, 10) : undefined;
-    return this.reportsService.getPartsInventory(id, period);
+    return this.reportsService.getPartsInventory(id, period, query);
   }
 
   @Patch('open-ro/:roNo')

@@ -11,6 +11,10 @@ Usage:
     python era_sync.py --stores 01,20        # Scrape specific store codes
     python era_sync.py --start 01/11/2026 --end 25/11/2026
     python era_sync.py --from-cache          # Skip scraping; re-parse cached CSVs & feed MongoDB
+    python era_sync.py --skip-ro-review      # Download bulk CSVs only (reuse cached RO Reviews)
+    python era_sync.py --ro-review-only      # Scrape RO Reviews only (skip bulk CSV downloads)
+    python era_sync.py --force-ro-review     # Ignore incremental smart TTL and refresh all Open ROs
+    python era_sync.py --workers 2           # Number of parallel Playwright browsers for RO Review
     python era_sync.py --no-db               # Scrape CSVs only without writing to MongoDB
 """
 
@@ -881,13 +885,77 @@ def _scrape_single_ro_review(page, ro_no: str, dealer_id: int):
     }
 
 
-def fetch_ro_reviews(store_codes, out_dir: Path, headless=True, no_db=False, limit=None, workers=4):
+def _load_ro_time_latest_dates(csv_path: Path) -> dict:
+    """Return latest clocking `date` per `ro_no` from a store's `ro_time.csv`."""
+    latest = {}
+    _, rt_rows = read_csv_rows(csv_path)
+    for r in rt_rows:
+        if len(r) < 3:
+            continue
+        dt_str = r[0].strip()
+        ro_no = r[2].strip()
+        if not ro_no or dt_str == "02/08/1968":
+            continue
+        dt = parse_era_date(dt_str)
+        if dt and (ro_no not in latest or dt > latest[ro_no]):
+            latest[ro_no] = dt
+    return latest
+
+
+def _select_pending_ro_reviews(open_ro_nos, cache_dict, ro_time_latest, today_dt, now_ts, force=False):
+    """Decide which Open ROs need RO Review scraping for fast Mon-Fri incremental runs."""
+    counts = {"new": 0, "clocked": 0, "weekly": 0, "stale": 0, "forced": 0, "skipped": 0}
+    pending = []
+    seen = set()
+    for ro_no in open_ro_nos:
+        if ro_no in seen:
+            continue
+        seen.add(ro_no)
+        if force:
+            pending.append(ro_no)
+            counts["forced"] += 1
+            continue
+        rec = cache_dict.get(ro_no)
+        if not rec:
+            pending.append(ro_no)
+            counts["new"] += 1
+            continue
+        try:
+            fetched_dt = datetime.fromisoformat(str(rec.get("fetchedAt", "")))
+            age_sec = now_ts - fetched_dt.timestamp()
+            fetched_date = fetched_dt.astimezone().date()
+        except Exception:
+            pending.append(ro_no)
+            counts["stale"] += 1
+            continue
+
+        if age_sec < 12 * 3600:
+            counts["skipped"] += 1
+        elif ro_no in ro_time_latest and ro_time_latest[ro_no] >= fetched_date:
+            pending.append(ro_no)
+            counts["clocked"] += 1
+        elif age_sec >= 7 * 86400:
+            pending.append(ro_no)
+            counts["stale"] += 1
+        else:
+            digits = re.sub(r"\D", "", ro_no)
+            bucket = (int(digits) % 5) if digits else (sum(ord(c) for c in ro_no) % 5)
+            if today_dt.weekday() < 5 and bucket == today_dt.weekday() and age_sec >= 20 * 3600:
+                pending.append(ro_no)
+                counts["weekly"] += 1
+            else:
+                counts["skipped"] += 1
+    return pending, counts
+
+
+def fetch_ro_reviews(store_codes, out_dir: Path, headless=True, no_db=False, limit=None, workers=4, force=False):
     dealer_ids = [STORE_META[sc]["dealerId"] for sc in store_codes]
     db_caches = {} if no_db else _load_ro_review_cache_from_db(dealer_ids)
     now_ts = time.time()
-    max_age_sec = 24 * 3600
+    today_dt = date.today()
 
     pending_by_store = {}
+    reasons_by_store = {}
     caches_by_store = {}
 
     for sc in store_codes:
@@ -906,29 +974,31 @@ def fetch_ro_reviews(store_codes, out_dir: Path, headless=True, no_db=False, lim
 
         _, oro_rows = read_csv_rows(out_dir / f"{sc}_open_ro.csv")
         open_ro_nos = [r[3].strip() for r in oro_rows if len(r) > 3 and r[3].strip()]
-        pending = []
-        for ro_no in open_ro_nos:
-            rec = cache_dict.get(ro_no)
-            if not rec:
-                pending.append(ro_no)
-                continue
-            try:
-                ft = datetime.fromisoformat(str(rec.get("fetchedAt", ""))).timestamp()
-                if (now_ts - ft) > max_age_sec:
-                    pending.append(ro_no)
-            except Exception:
-                pending.append(ro_no)
+        ro_time_latest = _load_ro_time_latest_dates(out_dir / f"{sc}_ro_time.csv")
+        pending, counts = _select_pending_ro_reviews(
+            open_ro_nos, cache_dict, ro_time_latest, today_dt, now_ts, force=force
+        )
         if limit is not None and limit > 0:
             pending = pending[:limit]
         pending_by_store[sc] = pending
+        reasons_by_store[sc] = counts
 
     tot_pending = sum(len(v) for v in pending_by_store.values())
+    print("\n" + "=" * 62, flush=True)
+    for sc in store_codes:
+        c = reasons_by_store[sc]
+        print(
+            f"  [{sc}] RO Review plan: pending={len(pending_by_store[sc])} "
+            f"(new={c['new']}, clocked={c['clocked']}, weekly={c['weekly']}, "
+            f"stale={c['stale']}, forced={c['forced']}, cached_ok={c['skipped']})",
+            flush=True,
+        )
     if tot_pending == 0:
-        print("\n  RO Review cache is up-to-date for all Open ROs ✓", flush=True)
+        print("  RO Review cache is up-to-date for all Open ROs ✓", flush=True)
+        print("=" * 62, flush=True)
         return caches_by_store
 
     workers = max(1, int(workers or 1))
-    print("\n" + "=" * 62, flush=True)
     print(f"  Scraping RO Review for {tot_pending} Open ROs ({ {sc: len(v) for sc, v in pending_by_store.items()} }, workers={workers})", flush=True)
     print("=" * 62, flush=True)
 
@@ -3124,6 +3194,7 @@ def main():
     no_db = "--no-db" in args
     skip_ro_review = "--skip-ro-review" in args
     ro_review_only = "--ro-review-only" in args
+    force_ro_review = "--force-ro-review" in args
     ro_review_limit = None
     if "--ro-review-limit" in args:
         try:
@@ -3167,7 +3238,15 @@ def main():
         fetch_all_stores(store_codes, start_str, end_str, week_start_str, out_dir, headless=not headed)
 
     if (ro_review_only or (not from_cache and not skip_ro_review)):
-        fetch_ro_reviews(store_codes, out_dir, headless=not headed, no_db=no_db, limit=ro_review_limit, workers=workers)
+        fetch_ro_reviews(
+            store_codes,
+            out_dir,
+            headless=not headed,
+            no_db=no_db,
+            limit=ro_review_limit,
+            workers=workers,
+            force=force_ro_review,
+        )
 
     print("\n" + "=" * 62)
     print("  Transforming ERA CSVs into ABSee report documents...")

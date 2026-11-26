@@ -86,6 +86,34 @@ export class ReportsService {
     return null;
   }
 
+  private parseNum(val: any): number {
+    if (typeof val === 'number') return Number.isFinite(val) ? val : 0;
+    if (val === null || val === undefined) return 0;
+    const cleaned = String(val).replace(/[$,%\s,]/g, '').trim();
+    if (!cleaned || cleaned === '-' || cleaned === 'N/A') return 0;
+    const n = parseFloat(cleaned);
+    return Number.isFinite(n) ? n : 0;
+  }
+
+  private isActiveFilter(val?: string, placeholders: string[] = []): boolean {
+    if (!val) return false;
+    const v = val.trim();
+    if (!v || v.toLowerCase() === 'all') return false;
+    return !placeholders.some((p) => p.toLowerCase() === v.toLowerCase());
+  }
+
+  private toIsoDate(raw?: any): string {
+    if (!raw) return '';
+    const s = String(raw).trim();
+    if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+    const m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);
+    if (!m) return '';
+    const dd = m[1].padStart(2, '0');
+    const mm = m[2].padStart(2, '0');
+    const yyyy = m[3].length === 2 ? `20${m[3]}` : m[3];
+    return `${yyyy}-${mm}-${dd}`;
+  }
+
   async getPeriods(): Promise<string[]> {
     const defaults = [
       'Oct 2026', 'Sep 2026', 'Aug 2026', 'Jul 2026', 'Jun 2026',
@@ -107,237 +135,505 @@ export class ReportsService {
     }
   }
 
-  async getTechWip(dealerId?: number, period?: string) {
+  async getTechWip(dealerId?: number, period?: string, filters: Record<string, string> = {}) {
     const fromDb = await this.findReportFromDb('tech-wip', dealerId, period);
-    if (fromDb) return fromDb;
+    let payload: any;
+    if (fromDb) {
+      payload = fromDb;
+    } else {
+      const data = this.readJsonFile('tech-wip.json');
+      if (!data) return { error: 'Tech WIP data not available' };
+      let technicians = data.technicians || [];
+      let chartData = data.chartData || [];
+      let dealerships = data.dealerships || [];
+      let totals = data.totals || {};
 
-    const data = this.readJsonFile('tech-wip.json');
-    if (!data) return { error: 'Tech WIP data not available' };
-    let technicians = data.technicians || [];
-    let chartData = data.chartData || [];
-    let dealerships = data.dealerships || [];
-    let totals = data.totals || {};
+      if (dealerId === 785) {
+        technicians = technicians.filter((t: any) => t.location && t.location.includes('Cranbourne'));
+        chartData = chartData.filter((c: any) => technicians.some((t: any) => t.techName === c.techName));
+        dealerships = dealerships.filter((d: any) => d.dealership && d.dealership.includes('Cranbourne'));
+        const attendHrs = technicians.reduce((s: number, t: any) => s + (t.attendHrs || 0), 0);
+        const soldHrs = technicians.reduce((s: number, t: any) => s + (t.soldHrs || 0), 0);
+        const clockHrs = technicians.reduce((s: number, t: any) => s + (t.clockHrs || 0), 0);
+        const wipHrs = technicians.reduce((s: number, t: any) => s + (t.wipHrs || 0), 0);
+        totals = {
+          attendHrs: Number(attendHrs.toFixed(2)),
+          soldHrs: Number(soldHrs.toFixed(2)),
+          clockHrs: Number(clockHrs.toFixed(2)),
+          wipHrs: Number(wipHrs.toFixed(2)),
+          avgEfficiency: attendHrs > 0 ? Number(((soldHrs / attendHrs) * 100).toFixed(2)) : 0,
+        };
+      } else if (dealerId === 794) {
+        technicians = technicians.filter((t: any) => t.location && t.location.includes('Cheltenham'));
+        chartData = chartData.filter((c: any) => technicians.some((t: any) => t.techName === c.techName));
+        dealerships = dealerships.filter((d: any) => d.dealership && d.dealership.includes('Cheltenham'));
+        const attendHrs = technicians.reduce((s: number, t: any) => s + (t.attendHrs || 0), 0);
+        const soldHrs = technicians.reduce((s: number, t: any) => s + (t.soldHrs || 0), 0);
+        const clockHrs = technicians.reduce((s: number, t: any) => s + (t.clockHrs || 0), 0);
+        const wipHrs = technicians.reduce((s: number, t: any) => s + (t.wipHrs || 0), 0);
+        totals = {
+          attendHrs: Number(attendHrs.toFixed(2)),
+          soldHrs: Number(soldHrs.toFixed(2)),
+          clockHrs: Number(clockHrs.toFixed(2)),
+          wipHrs: Number(wipHrs.toFixed(2)),
+          avgEfficiency: attendHrs > 0 ? Number(((soldHrs / attendHrs) * 100).toFixed(2)) : 0,
+        };
+      }
 
-    if (dealerId === 785) {
-      // Cranbourne Hyundai & Chery
-      technicians = technicians.filter((t: any) => t.location && t.location.includes('Cranbourne'));
-      chartData = chartData.filter((c: any) => technicians.some((t: any) => t.techName === c.techName));
-      dealerships = dealerships.filter((d: any) => d.dealership && d.dealership.includes('Cranbourne'));
-      const attendHrs = technicians.reduce((s: number, t: any) => s + (t.attendHrs || 0), 0);
-      const soldHrs = technicians.reduce((s: number, t: any) => s + (t.soldHrs || 0), 0);
-      const clockHrs = technicians.reduce((s: number, t: any) => s + (t.clockHrs || 0), 0);
-      const wipHrs = technicians.reduce((s: number, t: any) => s + (t.wipHrs || 0), 0);
-      totals = {
-        attendHrs: Number(attendHrs.toFixed(2)),
-        soldHrs: Number(soldHrs.toFixed(2)),
-        clockHrs: Number(clockHrs.toFixed(2)),
-        wipHrs: Number(wipHrs.toFixed(2)),
-        avgEfficiency: attendHrs > 0 ? Number(((soldHrs / attendHrs) * 100).toFixed(2)) : 0,
-      };
-    } else if (dealerId === 794) {
-      // Booran Cheltenham
-      technicians = technicians.filter((t: any) => t.location && t.location.includes('Cheltenham'));
-      chartData = chartData.filter((c: any) => technicians.some((t: any) => t.techName === c.techName));
-      dealerships = dealerships.filter((d: any) => d.dealership && d.dealership.includes('Cheltenham'));
-      const attendHrs = technicians.reduce((s: number, t: any) => s + (t.attendHrs || 0), 0);
-      const soldHrs = technicians.reduce((s: number, t: any) => s + (t.soldHrs || 0), 0);
-      const clockHrs = technicians.reduce((s: number, t: any) => s + (t.clockHrs || 0), 0);
-      const wipHrs = technicians.reduce((s: number, t: any) => s + (t.wipHrs || 0), 0);
-      totals = {
-        attendHrs: Number(attendHrs.toFixed(2)),
-        soldHrs: Number(soldHrs.toFixed(2)),
-        clockHrs: Number(clockHrs.toFixed(2)),
-        wipHrs: Number(wipHrs.toFixed(2)),
-        avgEfficiency: attendHrs > 0 ? Number(((soldHrs / attendHrs) * 100).toFixed(2)) : 0,
+      payload = {
+        ...data,
+        selectedPeriod: period || data.period,
+        technicians,
+        chartData,
+        dealerships,
+        totals,
       };
     }
 
-    return {
-      ...data,
-      selectedPeriod: period || data.period,
-      technicians,
-      chartData,
-      dealerships,
-      totals,
-    };
+    const q = (filters?.search || '').trim().toLowerCase();
+    if (!q) return payload;
+
+    const technicians = (payload.technicians || []).filter(
+      (t: any) =>
+        String(t.techName || '').toLowerCase().includes(q) ||
+        String(t.techNo || '').toLowerCase().includes(q) ||
+        String(t.location || '').toLowerCase().includes(q) ||
+        String(t.classification || '').toLowerCase().includes(q),
+    );
+    const matchNames = new Set(technicians.map((t: any) => t.techName));
+    const chartData = (payload.chartData || []).filter(
+      (c: any) =>
+        matchNames.has(c.techName) ||
+        String(c.techName || '').toLowerCase().includes(q) ||
+        String(c.techNo || '').toLowerCase().includes(q),
+    );
+
+    const byLoc = new Map<string, any>();
+    for (const t of technicians) {
+      const loc = t.location || 'Service';
+      if (!byLoc.has(loc)) {
+        byLoc.set(loc, {
+          name: loc,
+          openWipHours: 0,
+          closeWipHours: 0,
+          change: 0,
+          closeWipDollars: 0,
+          unappHours: 0,
+          unappDollars: 0,
+        });
+      }
+      const d = byLoc.get(loc);
+      d.openWipHours += Number(t.openWipHours || 0);
+      d.closeWipHours += Number(t.closeWipHours || 0);
+      d.change += Number(t.change || 0);
+      d.closeWipDollars += Number(t.closeWipDollars || 0);
+      d.unappHours += Number(t.unappHours || 0);
+      d.unappDollars += Number(t.unappDollars || 0);
+    }
+    const dealerships = Array.from(byLoc.values()).map((d) => ({
+      name: d.name,
+      openWipHours: Number(d.openWipHours.toFixed(2)),
+      closeWipHours: Number(d.closeWipHours.toFixed(2)),
+      change: Number(d.change.toFixed(2)),
+      closeWipDollars: Number(d.closeWipDollars.toFixed(2)),
+      unappHours: Number(d.unappHours.toFixed(2)),
+      unappDollars: Number(d.unappDollars.toFixed(2)),
+    }));
+    const totals = dealerships.reduce(
+      (acc, d) => ({
+        openWipHours: Number((acc.openWipHours + d.openWipHours).toFixed(2)),
+        closeWipHours: Number((acc.closeWipHours + d.closeWipHours).toFixed(2)),
+        change: Number((acc.change + d.change).toFixed(2)),
+        closeWipDollars: Number((acc.closeWipDollars + d.closeWipDollars).toFixed(2)),
+        unappHours: Number((acc.unappHours + d.unappHours).toFixed(2)),
+        unappDollars: Number((acc.unappDollars + d.unappDollars).toFixed(2)),
+      }),
+      { openWipHours: 0, closeWipHours: 0, change: 0, closeWipDollars: 0, unappHours: 0, unappDollars: 0 },
+    );
+
+    return { ...payload, technicians, chartData, dealerships, totals };
   }
 
-  async getTechnicianPerformance(dealerId?: number, period?: string) {
-    const fromDb = await this.findReportFromDb('technician-performance', dealerId, period);
-    if (fromDb) return fromDb;
+  async getTechnicianPerformance(dealerId?: number, period?: string, filters: Record<string, string> = {}) {
+    const targetDealerId = dealerId ? Number(dealerId) : 783;
+    const toPeriod = (filters?.toPeriod || '').trim();
+    const cleanFrom = period ? period.replace(/^Current Report:\s*/i, '').trim() : '';
 
-    const data = this.readJsonFile('technician-performance.json') || {};
-    let rows = data?.dataTable?.rows || [];
-    let chartTable1Rows = data?.chartTable1?.rows || [];
-    let chartTable2Rows = data?.chartTable2?.rows || [];
+    let payload: any = null;
 
-    const cheltenhamSummary = {
-      location: 'Booran Cheltenham',
-      techCount: 30,
-      attendHrs: 2103.75,
-      wipChange: -136.19,
-      availHrs: 2239.94,
-      soldHrs: 2595.62,
-      clockHrs: 2227.71,
-      nonProdHrs: 47.73,
-      unappHrs: -35.50,
-      labourSales: 386195.05,
-      labourGP: 293535.92,
-      labGPPercent: 76.01,
-      docs: 2804,
-      productivity: 99.45,
-      efficiency: 116.52,
-      chargeEff: 115.88,
-    };
+    if (toPeriod && cleanFrom && toPeriod !== cleanFrom) {
+      try {
+        const docs = await this.reportModel
+          .find({ reportType: 'technician-performance', dealerId: targetDealerId })
+          .sort({ dateEnd: 1 })
+          .lean()
+          .exec();
+        const iFrom = docs.findIndex((d) => d.period === cleanFrom);
+        const iTo = docs.findIndex((d) => d.period === toPeriod);
+        if (iFrom !== -1 && iTo !== -1) {
+          const lo = Math.min(iFrom, iTo);
+          const hi = Math.max(iFrom, iTo);
+          const sliceDocs = docs.slice(lo, hi + 1);
+          if (sliceDocs.length > 0 && sliceDocs[sliceDocs.length - 1]?.data) {
+            const techMap = new Map<string, any>();
+            for (const doc of sliceDocs) {
+              for (const r of doc?.data?.dataTable?.rows || []) {
+                const techNo = String(r?.c?.[0]?.v ?? '');
+                const loc = String(r?.c?.[2]?.v ?? '');
+                const key = `${loc}::${techNo}`;
+                if (!techMap.has(key)) {
+                  techMap.set(key, {
+                    techNo,
+                    techName: r?.c?.[1]?.v ?? '',
+                    loc,
+                    cls: r?.c?.[3]?.v ?? '',
+                    alloc: r?.c?.[4]?.v ?? '100%',
+                    attend: 0,
+                    wipChange: 0,
+                    avail: 0,
+                    sold: 0,
+                    clock: 0,
+                    nonProd: 0,
+                    unapp: 0,
+                    labSales: 0,
+                    labGp: 0,
+                    docs: 0,
+                  });
+                }
+                const acc = techMap.get(key);
+                acc.attend += this.parseNum(r?.c?.[5]?.v);
+                acc.wipChange += this.parseNum(r?.c?.[6]?.v);
+                acc.avail += this.parseNum(r?.c?.[7]?.v);
+                acc.sold += this.parseNum(r?.c?.[8]?.v);
+                acc.clock += this.parseNum(r?.c?.[9]?.v);
+                acc.nonProd += this.parseNum(r?.c?.[10]?.v);
+                acc.unapp += this.parseNum(r?.c?.[11]?.v);
+                acc.labSales += this.parseNum(r?.c?.[12]?.v);
+                acc.labGp += this.parseNum(r?.c?.[13]?.v);
+                acc.docs += Math.round(this.parseNum(r?.c?.[15]?.v));
+              }
+            }
+            const mergedRows = Array.from(techMap.values()).map((t) => {
+              const labGpPct = t.labSales > 0 ? (t.labGp / t.labSales) * 100 : 0;
+              const prod = t.attend > 0 ? ((t.clock + t.unapp) / t.attend) * 100 : 0;
+              const eff = t.clock > 0 ? (t.sold / t.clock) * 100 : 0;
+              const chargeEff = t.avail > 0 ? (t.sold / t.avail) * 100 : 0;
+              return {
+                c: [
+                  { v: t.techNo },
+                  { v: t.techName },
+                  { v: t.loc },
+                  { v: t.cls },
+                  { v: t.alloc },
+                  { v: Number(t.attend.toFixed(2)), f: t.attend.toFixed(2) },
+                  { v: Number(t.wipChange.toFixed(2)), f: t.wipChange.toFixed(2) },
+                  { v: Number(t.avail.toFixed(2)), f: t.avail.toFixed(2) },
+                  { v: Number(t.sold.toFixed(2)), f: t.sold.toFixed(2) },
+                  { v: Number(t.clock.toFixed(2)), f: t.clock.toFixed(2) },
+                  { v: Number(t.nonProd.toFixed(2)), f: t.nonProd.toFixed(2) },
+                  { v: Number(t.unapp.toFixed(2)), f: t.unapp.toFixed(2) },
+                  { v: Number(t.labSales.toFixed(2)), f: `$ ${t.labSales.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` },
+                  { v: Number(t.labGp.toFixed(2)), f: `$ ${t.labGp.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` },
+                  { v: Number((labGpPct / 100).toFixed(4)), f: `${labGpPct.toFixed(2)} %` },
+                  { v: t.docs },
+                  { v: Number((prod / 100).toFixed(4)), f: `${prod.toFixed(2)} %` },
+                  { v: Number((eff / 100).toFixed(4)), f: `${eff.toFixed(2)} %` },
+                  { v: Number((chargeEff / 100).toFixed(4)), f: `${chargeEff.toFixed(2)} %` },
+                ],
+              };
+            });
+            const chartRows = mergedRows.map((r) => ({
+              c: [r.c[1], r.c[16], r.c[17], r.c[18]],
+            }));
+            const base = sliceDocs[sliceDocs.length - 1].data;
+            payload = {
+              ...base,
+              period: `${sliceDocs[0].period} → ${sliceDocs[sliceDocs.length - 1].period}`,
+              dataTable: { ...(base.dataTable || {}), rows: mergedRows },
+              chartTable1: { ...(base.chartTable1 || {}), rows: chartRows },
+              chartTable2: { ...(base.chartTable2 || {}), rows: chartRows },
+              _source: sliceDocs[0].source || 'eraPower',
+              _syncedAt: (sliceDocs[sliceDocs.length - 1] as any).updatedAt || null,
+            };
+          }
+        }
+      } catch (e) {
+        console.error('Error aggregating technician-performance range:', e);
+      }
+    }
 
-    const cranbourneSummary = {
-      location: 'Cranbourne Hyundai & Chery',
-      techCount: 23,
-      attendHrs: 1625.89,
-      wipChange: 339.34,
-      availHrs: 1286.55,
-      soldHrs: 1213.68,
-      clockHrs: 1165.70,
-      nonProdHrs: 34.98,
-      unappHrs: 85.87,
-      labourSales: 192646.95,
-      labourGP: 152990.22,
-      labGPPercent: 79.41,
-      docs: 1966,
-      productivity: 90.61,
-      efficiency: 104.12,
-      chargeEff: 94.34,
-    };
+    if (!payload) {
+      const fromDb = await this.findReportFromDb('technician-performance', dealerId, period);
+      if (fromDb) {
+        payload = fromDb;
+      } else {
+        const data = this.readJsonFile('technician-performance.json') || {};
+        let rows = data?.dataTable?.rows || [];
+        let chartTable1Rows = data?.chartTable1?.rows || [];
+        let chartTable2Rows = data?.chartTable2?.rows || [];
 
-    let dealershipSummaries = [cheltenhamSummary, cranbourneSummary];
-    let totals = {
-      attendHrs: 3729.64,
-      wipChange: 203.15,
-      availHrs: 3526.49,
-      soldHrs: 3809.30,
-      clockHrs: 3393.41,
-      nonProdHrs: 82.71,
-      unappHrs: 50.37,
-      labourSales: 578842.00,
-      labourGP: 446526.14,
-      labGPPercent: 77.14,
-      docs: 4770,
-      productivity: 96.23,
-      efficiency: 112.26,
-      chargeEff: 108.02,
-    };
+        const cheltenhamSummary = {
+          location: 'Booran Cheltenham',
+          techCount: 30,
+          attendHrs: 2103.75,
+          wipChange: -136.19,
+          availHrs: 2239.94,
+          soldHrs: 2595.62,
+          clockHrs: 2227.71,
+          nonProdHrs: 47.73,
+          unappHrs: -35.50,
+          labourSales: 386195.05,
+          labourGP: 293535.92,
+          labGPPercent: 76.01,
+          docs: 2804,
+          productivity: 99.45,
+          efficiency: 116.52,
+          chargeEff: 115.88,
+        };
 
-    let averages = {
-      attendHrs: 70.37,
-      wipChange: 3.83,
-      availHrs: 66.54,
-      soldHrs: 71.87,
-      clockHrs: 64.03,
-      nonProdHrs: 1.56,
-      unappHrs: 0.95,
-      labourSales: 10921.55,
-      labourGP: 8425.02,
-      labGPPercent: 90.0,
-    };
+        const cranbourneSummary = {
+          location: 'Cranbourne Hyundai & Chery',
+          techCount: 23,
+          attendHrs: 1625.89,
+          wipChange: 339.34,
+          availHrs: 1286.55,
+          soldHrs: 1213.68,
+          clockHrs: 1165.70,
+          nonProdHrs: 34.98,
+          unappHrs: 85.87,
+          labourSales: 192646.95,
+          labourGP: 152990.22,
+          labGPPercent: 79.41,
+          docs: 1966,
+          productivity: 90.61,
+          efficiency: 104.12,
+          chargeEff: 94.34,
+        };
 
-    if (dealerId === 785) {
-      // Cranbourne Hyundai & Chery
-      const targetIndices: number[] = [];
-      rows = rows.filter((r: any, idx: number) => {
-        const isMatch = r?.c?.[2]?.v === 'Cranbourne Hyundai & Chery';
-        if (isMatch) targetIndices.push(idx);
-        return isMatch;
-      });
-      chartTable1Rows = chartTable1Rows.filter((_: any, idx: number) => targetIndices.includes(idx));
-      chartTable2Rows = chartTable2Rows.filter((_: any, idx: number) => targetIndices.includes(idx));
-      dealershipSummaries = [cranbourneSummary];
-      totals = {
-        attendHrs: cranbourneSummary.attendHrs,
-        wipChange: cranbourneSummary.wipChange,
-        availHrs: cranbourneSummary.availHrs,
-        soldHrs: cranbourneSummary.soldHrs,
-        clockHrs: cranbourneSummary.clockHrs,
-        nonProdHrs: cranbourneSummary.nonProdHrs,
-        unappHrs: cranbourneSummary.unappHrs,
-        labourSales: cranbourneSummary.labourSales,
-        labourGP: cranbourneSummary.labourGP,
-        labGPPercent: cranbourneSummary.labGPPercent,
-        docs: cranbourneSummary.docs,
-        productivity: cranbourneSummary.productivity,
-        efficiency: cranbourneSummary.efficiency,
-        chargeEff: cranbourneSummary.chargeEff,
-      };
-      const count = cranbourneSummary.techCount;
-      averages = {
-        attendHrs: Number((totals.attendHrs / count).toFixed(2)),
-        wipChange: Number((totals.wipChange / count).toFixed(2)),
-        availHrs: Number((totals.availHrs / count).toFixed(2)),
-        soldHrs: Number((totals.soldHrs / count).toFixed(2)),
-        clockHrs: Number((totals.clockHrs / count).toFixed(2)),
-        nonProdHrs: Number((totals.nonProdHrs / count).toFixed(2)),
-        unappHrs: Number((totals.unappHrs / count).toFixed(2)),
-        labourSales: Number((totals.labourSales / count).toFixed(2)),
-        labourGP: Number((totals.labourGP / count).toFixed(2)),
-        labGPPercent: totals.labGPPercent,
-      };
-    } else if (dealerId === 794) {
-      // Booran Cheltenham
-      const targetIndices: number[] = [];
-      rows = rows.filter((r: any, idx: number) => {
-        const isMatch = r?.c?.[2]?.v === 'Booran Cheltenham';
-        if (isMatch) targetIndices.push(idx);
-        return isMatch;
-      });
-      chartTable1Rows = chartTable1Rows.filter((_: any, idx: number) => targetIndices.includes(idx));
-      chartTable2Rows = chartTable2Rows.filter((_: any, idx: number) => targetIndices.includes(idx));
-      dealershipSummaries = [cheltenhamSummary];
-      totals = {
-        attendHrs: cheltenhamSummary.attendHrs,
-        wipChange: cheltenhamSummary.wipChange,
-        availHrs: cheltenhamSummary.availHrs,
-        soldHrs: cheltenhamSummary.soldHrs,
-        clockHrs: cheltenhamSummary.clockHrs,
-        nonProdHrs: cheltenhamSummary.nonProdHrs,
-        unappHrs: cheltenhamSummary.unappHrs,
-        labourSales: cheltenhamSummary.labourSales,
-        labourGP: cheltenhamSummary.labourGP,
-        labGPPercent: cheltenhamSummary.labGPPercent,
-        docs: cheltenhamSummary.docs,
-        productivity: cheltenhamSummary.productivity,
-        efficiency: cheltenhamSummary.efficiency,
-        chargeEff: cheltenhamSummary.chargeEff,
-      };
-      const count = cheltenhamSummary.techCount;
-      averages = {
-        attendHrs: Number((totals.attendHrs / count).toFixed(2)),
-        wipChange: Number((totals.wipChange / count).toFixed(2)),
-        availHrs: Number((totals.availHrs / count).toFixed(2)),
-        soldHrs: Number((totals.soldHrs / count).toFixed(2)),
-        clockHrs: Number((totals.clockHrs / count).toFixed(2)),
-        nonProdHrs: Number((totals.nonProdHrs / count).toFixed(2)),
-        unappHrs: Number((totals.unappHrs / count).toFixed(2)),
-        labourSales: Number((totals.labourSales / count).toFixed(2)),
-        labourGP: Number((totals.labourGP / count).toFixed(2)),
-        labGPPercent: totals.labGPPercent,
+        let dealershipSummaries = [cheltenhamSummary, cranbourneSummary];
+        let totals = {
+          attendHrs: 3729.64,
+          wipChange: 203.15,
+          availHrs: 3526.49,
+          soldHrs: 3809.30,
+          clockHrs: 3393.41,
+          nonProdHrs: 82.71,
+          unappHrs: 50.37,
+          labourSales: 578842.00,
+          labourGP: 446526.14,
+          labGPPercent: 77.14,
+          docs: 4770,
+          productivity: 96.23,
+          efficiency: 112.26,
+          chargeEff: 108.02,
+        };
+
+        let averages = {
+          attendHrs: 70.37,
+          wipChange: 3.83,
+          availHrs: 66.54,
+          soldHrs: 71.87,
+          clockHrs: 64.03,
+          nonProdHrs: 1.56,
+          unappHrs: 0.95,
+          labourSales: 10921.55,
+          labourGP: 8425.02,
+          labGPPercent: 90.0,
+        };
+
+        if (dealerId === 785) {
+          const targetIndices: number[] = [];
+          rows = rows.filter((r: any, idx: number) => {
+            const isMatch = r?.c?.[2]?.v === 'Cranbourne Hyundai & Chery';
+            if (isMatch) targetIndices.push(idx);
+            return isMatch;
+          });
+          chartTable1Rows = chartTable1Rows.filter((_: any, idx: number) => targetIndices.includes(idx));
+          chartTable2Rows = chartTable2Rows.filter((_: any, idx: number) => targetIndices.includes(idx));
+          dealershipSummaries = [cranbourneSummary];
+          totals = { ...cranbourneSummary };
+          const count = cranbourneSummary.techCount;
+          averages = {
+            attendHrs: Number((totals.attendHrs / count).toFixed(2)),
+            wipChange: Number((totals.wipChange / count).toFixed(2)),
+            availHrs: Number((totals.availHrs / count).toFixed(2)),
+            soldHrs: Number((totals.soldHrs / count).toFixed(2)),
+            clockHrs: Number((totals.clockHrs / count).toFixed(2)),
+            nonProdHrs: Number((totals.nonProdHrs / count).toFixed(2)),
+            unappHrs: Number((totals.unappHrs / count).toFixed(2)),
+            labourSales: Number((totals.labourSales / count).toFixed(2)),
+            labourGP: Number((totals.labourGP / count).toFixed(2)),
+            labGPPercent: totals.labGPPercent,
+          };
+        } else if (dealerId === 794) {
+          const targetIndices: number[] = [];
+          rows = rows.filter((r: any, idx: number) => {
+            const isMatch = r?.c?.[2]?.v === 'Booran Cheltenham';
+            if (isMatch) targetIndices.push(idx);
+            return isMatch;
+          });
+          chartTable1Rows = chartTable1Rows.filter((_: any, idx: number) => targetIndices.includes(idx));
+          chartTable2Rows = chartTable2Rows.filter((_: any, idx: number) => targetIndices.includes(idx));
+          dealershipSummaries = [cheltenhamSummary];
+          totals = { ...cheltenhamSummary };
+          const count = cheltenhamSummary.techCount;
+          averages = {
+            attendHrs: Number((totals.attendHrs / count).toFixed(2)),
+            wipChange: Number((totals.wipChange / count).toFixed(2)),
+            availHrs: Number((totals.availHrs / count).toFixed(2)),
+            soldHrs: Number((totals.soldHrs / count).toFixed(2)),
+            clockHrs: Number((totals.clockHrs / count).toFixed(2)),
+            nonProdHrs: Number((totals.nonProdHrs / count).toFixed(2)),
+            unappHrs: Number((totals.unappHrs / count).toFixed(2)),
+            labourSales: Number((totals.labourSales / count).toFixed(2)),
+            labourGP: Number((totals.labourGP / count).toFixed(2)),
+            labGPPercent: totals.labGPPercent,
+          };
+        }
+
+        payload = {
+          ...data,
+          alertMessage: 'INCOMPLETE DMS ATTENDANCE CLOCKING',
+          idealProductivityTarget: 97.64,
+          dataTable: { ...(data.dataTable || {}), rows },
+          chartTable1: { ...(data.chartTable1 || {}), rows: chartTable1Rows },
+          chartTable2: { ...(data.chartTable2 || {}), rows: chartTable2Rows },
+          dealershipSummaries,
+          totals,
+          averages,
+        };
+      }
+    }
+
+    const useLastDay = filters?.lastDay === 'true' && payload?.lastDay;
+    if (useLastDay) {
+      payload = {
+        ...payload,
+        ...payload.lastDay,
+        lastDay: payload.lastDay,
+        lastDayDate: payload.lastDay.date || '',
       };
     }
 
+    const search = (filters?.search || '').trim().toLowerCase();
+    const excludeInactive = filters?.excludeInactive === 'true';
+    const needRecalc = Boolean(search || excludeInactive || (toPeriod && cleanFrom && toPeriod !== cleanFrom));
+    if (!needRecalc) return payload;
+
+    const baseRows: any[] = payload?.dataTable?.rows || [];
+    const baseC1: any[] = payload?.chartTable1?.rows || [];
+    const baseC2: any[] = payload?.chartTable2?.rows || [];
+
+    const keptIndices: number[] = [];
+    const rows = baseRows.filter((r: any, idx: number) => {
+      if (excludeInactive) {
+        const attend = this.parseNum(r?.c?.[5]?.v);
+        const sold = this.parseNum(r?.c?.[8]?.v);
+        const clock = this.parseNum(r?.c?.[9]?.v);
+        if (attend === 0 && sold === 0 && clock === 0) return false;
+      }
+      if (search) {
+        const name = String(r?.c?.[1]?.v || '').toLowerCase();
+        const cls = String(r?.c?.[3]?.v || '').toLowerCase();
+        const no = String(r?.c?.[0]?.v || '').toLowerCase();
+        const loc = String(r?.c?.[2]?.v || '').toLowerCase();
+        if (!name.includes(search) && !cls.includes(search) && !no.includes(search) && !loc.includes(search)) {
+          return false;
+        }
+      }
+      keptIndices.push(idx);
+      return true;
+    });
+
+    const chartTable1Rows = baseC1.length === baseRows.length ? keptIndices.map((i) => baseC1[i]) : baseC1;
+    const chartTable2Rows = baseC2.length === baseRows.length ? keptIndices.map((i) => baseC2[i]) : baseC2;
+
+    const byLoc = new Map<string, any>();
+    for (const r of rows) {
+      const loc = String(r?.c?.[2]?.v || 'Service');
+      if (!byLoc.has(loc)) {
+        byLoc.set(loc, {
+          location: loc,
+          techCount: 0,
+          attendHrs: 0,
+          wipChange: 0,
+          availHrs: 0,
+          soldHrs: 0,
+          clockHrs: 0,
+          nonProdHrs: 0,
+          unappHrs: 0,
+          labourSales: 0,
+          labourGP: 0,
+          docs: 0,
+        });
+      }
+      const s = byLoc.get(loc);
+      s.techCount += 1;
+      s.attendHrs += this.parseNum(r?.c?.[5]?.v);
+      s.wipChange += this.parseNum(r?.c?.[6]?.v);
+      s.availHrs += this.parseNum(r?.c?.[7]?.v);
+      s.soldHrs += this.parseNum(r?.c?.[8]?.v);
+      s.clockHrs += this.parseNum(r?.c?.[9]?.v);
+      s.nonProdHrs += this.parseNum(r?.c?.[10]?.v);
+      s.unappHrs += this.parseNum(r?.c?.[11]?.v);
+      s.labourSales += this.parseNum(r?.c?.[12]?.v);
+      s.labourGP += this.parseNum(r?.c?.[13]?.v);
+      s.docs += Math.round(this.parseNum(r?.c?.[15]?.v));
+    }
+
+    const finalizeGroup = (s: any) => ({
+      ...s,
+      attendHrs: Number(s.attendHrs.toFixed(2)),
+      wipChange: Number(s.wipChange.toFixed(2)),
+      availHrs: Number(s.availHrs.toFixed(2)),
+      soldHrs: Number(s.soldHrs.toFixed(2)),
+      clockHrs: Number(s.clockHrs.toFixed(2)),
+      nonProdHrs: Number(s.nonProdHrs.toFixed(2)),
+      unappHrs: Number(s.unappHrs.toFixed(2)),
+      labourSales: Number(s.labourSales.toFixed(2)),
+      labourGP: Number(s.labourGP.toFixed(2)),
+      labGPPercent: s.labourSales > 0 ? Number(((s.labourGP / s.labourSales) * 100).toFixed(2)) : 0,
+      productivity: s.attendHrs > 0 ? Number((((s.clockHrs + s.unappHrs) / s.attendHrs) * 100).toFixed(2)) : 0,
+      efficiency: s.clockHrs > 0 ? Number(((s.soldHrs / s.clockHrs) * 100).toFixed(2)) : 0,
+      chargeEff: s.availHrs > 0 ? Number(((s.soldHrs / s.availHrs) * 100).toFixed(2)) : 0,
+    });
+
+    const dealershipSummaries = Array.from(byLoc.values()).map(finalizeGroup);
+    const agg = dealershipSummaries.reduce(
+      (a, s) => ({
+        attendHrs: a.attendHrs + s.attendHrs,
+        wipChange: a.wipChange + s.wipChange,
+        availHrs: a.availHrs + s.availHrs,
+        soldHrs: a.soldHrs + s.soldHrs,
+        clockHrs: a.clockHrs + s.clockHrs,
+        nonProdHrs: a.nonProdHrs + s.nonProdHrs,
+        unappHrs: a.unappHrs + s.unappHrs,
+        labourSales: a.labourSales + s.labourSales,
+        labourGP: a.labourGP + s.labourGP,
+        docs: a.docs + s.docs,
+      }),
+      { attendHrs: 0, wipChange: 0, availHrs: 0, soldHrs: 0, clockHrs: 0, nonProdHrs: 0, unappHrs: 0, labourSales: 0, labourGP: 0, docs: 0 },
+    );
+    const totals = finalizeGroup(agg);
+    const techCnt = Math.max(1, rows.length);
+    const averages = {
+      attendHrs: Number((totals.attendHrs / techCnt).toFixed(2)),
+      wipChange: Number((totals.wipChange / techCnt).toFixed(2)),
+      availHrs: Number((totals.availHrs / techCnt).toFixed(2)),
+      soldHrs: Number((totals.soldHrs / techCnt).toFixed(2)),
+      clockHrs: Number((totals.clockHrs / techCnt).toFixed(2)),
+      nonProdHrs: Number((totals.nonProdHrs / techCnt).toFixed(2)),
+      unappHrs: Number((totals.unappHrs / techCnt).toFixed(2)),
+      labourSales: Number((totals.labourSales / techCnt).toFixed(2)),
+      labourGP: Number((totals.labourGP / techCnt).toFixed(2)),
+      labGPPercent: totals.labGPPercent,
+    };
+
     return {
-      ...data,
-      alertMessage: 'INCOMPLETE DMS ATTENDANCE CLOCKING',
-      idealProductivityTarget: 97.64,
-      dataTable: {
-        ...(data.dataTable || {}),
-        rows,
-      },
-      chartTable1: {
-        ...(data.chartTable1 || {}),
-        rows: chartTable1Rows,
-      },
-      chartTable2: {
-        ...(data.chartTable2 || {}),
-        rows: chartTable2Rows,
-      },
+      ...payload,
+      dataTable: { ...(payload.dataTable || {}), rows },
+      chartTable1: { ...(payload.chartTable1 || {}), rows: chartTable1Rows },
+      chartTable2: { ...(payload.chartTable2 || {}), rows: chartTable2Rows },
       dealershipSummaries,
       totals,
       averages,
@@ -428,7 +724,7 @@ export class ReportsService {
     return { success: true, note: doc };
   }
 
-  async getAdvisorReports(dealerId?: number, period?: string) {
+  async getAdvisorReports(dealerId?: number, period?: string, filters: Record<string, string> = {}) {
     const fromDb = await this.findReportFromDb('advisor-reports', dealerId, period);
     let payload: any;
     if (fromDb) {
@@ -454,6 +750,147 @@ export class ReportsService {
           rows: invoiceRows,
         },
       };
+    }
+
+    const rawInvRows: any[] = payload?.invoiceData?.rows || [];
+    const rawDailyDates = (payload?.dailyRecords || []).map((r: any) => r.isoDate).filter(Boolean).sort();
+    const filterOptions = {
+      departments: Array.from(new Set(rawInvRows.map((r) => r?.[11]).filter(Boolean))).sort(),
+      saleCats: Array.from(new Set(rawInvRows.map((r) => r?.[9]).filter(Boolean))).sort(),
+      makes: Array.from(new Set(rawInvRows.map((r) => r?.[8]).filter((v) => v && v !== 'ALL'))).sort(),
+      minDate: rawDailyDates[0] || '',
+      maxDate: rawDailyDates[rawDailyDates.length - 1] || '',
+    };
+
+    // Apply date range & invoice / search filters on backend
+    const dateFrom = (filters?.dateFrom || '').trim();
+    const dateTo = (filters?.dateTo || '').trim();
+    const department = this.isActiveFilter(filters?.department, ['Filter Departments']) ? filters.department.trim() : '';
+    const saleCat = this.isActiveFilter(filters?.saleCat, ['Filter Sale Cat']) ? filters.saleCat.trim() : '';
+    const make = this.isActiveFilter(filters?.make, ['Filter Acctg Makes']) ? filters.make.trim() : '';
+    const search = (filters?.search || '').trim().toLowerCase();
+    const includeToday = filters?.includeToday !== 'false';
+
+    if (dateFrom || dateTo) {
+      const matchIso = (iso?: string) => {
+        if (!iso) return true;
+        if (dateFrom && iso < dateFrom) return false;
+        if (dateTo && iso > dateTo) return false;
+        return true;
+      };
+      const filtDaily = (payload.dailyRecords || []).filter((r: any) => matchIso(r.isoDate));
+      const filtLab = (payload.dailyLabourRecords || []).filter((r: any) => matchIso(r.isoDate));
+      const keepDailyLabels = new Set(filtDaily.map((r: any) => r.date));
+      const keepLabLabels = new Set(filtLab.map((r: any) => r.date));
+
+      payload = {
+        ...payload,
+        dailyRecords: filtDaily,
+        dailyLabourRecords: filtLab,
+        dailyGpTrackerGraphData: payload.dailyGpTrackerGraphData
+          ? {
+              ...payload.dailyGpTrackerGraphData,
+              rows: (payload.dailyGpTrackerGraphData.rows || []).filter((r: any) =>
+                keepDailyLabels.has(r?.c?.[0]?.v),
+              ),
+            }
+          : payload.dailyGpTrackerGraphData,
+        dailyLabTrackerGraphData: payload.dailyLabTrackerGraphData
+          ? {
+              ...payload.dailyLabTrackerGraphData,
+              rows: (payload.dailyLabTrackerGraphData.rows || []).filter((r: any) =>
+                keepLabLabels.has(r?.c?.[0]?.v),
+              ),
+            }
+          : payload.dailyLabTrackerGraphData,
+      };
+    }
+
+    if (department || saleCat || make || dateFrom || dateTo || search) {
+      const filtInv = rawInvRows.filter((r: any) => {
+        if (department && r?.[11] !== department) return false;
+        if (saleCat && r?.[9] !== saleCat) return false;
+        if (make && r?.[8] !== make) return false;
+        if (dateFrom || dateTo) {
+          const iso = this.toIsoDate(r?.[3]);
+          if (iso) {
+            if (dateFrom && iso < dateFrom) return false;
+            if (dateTo && iso > dateTo) return false;
+          }
+        }
+        if (search) {
+          const hay = [r?.[0], r?.[1], r?.[2], r?.[4], r?.[5], r?.[6], r?.[8], r?.[9], r?.[11], r?.[12]]
+            .map((x) => String(x || ''))
+            .join(' ')
+            .toLowerCase();
+          if (!hay.includes(search)) return false;
+        }
+        return true;
+      });
+      payload = {
+        ...payload,
+        invoiceData: { ...(payload.invoiceData || {}), rows: filtInv },
+      };
+    }
+
+    if (search) {
+      const filtRows0 = (tbl: any) =>
+        tbl
+          ? {
+              ...tbl,
+              rows: (tbl.rows || []).filter((r: any) =>
+                String(r?.c?.[0]?.v || '').toLowerCase().includes(search) ||
+                String(r?.c?.[1]?.v || '').toLowerCase().includes(search),
+              ),
+            }
+          : tbl;
+      payload = {
+        ...payload,
+        advSalesPerf1: filtRows0(payload.advSalesPerf1),
+        advSalesPerf2: filtRows0(payload.advSalesPerf2),
+        advSalesPerf3: filtRows0(payload.advSalesPerf3),
+        advSalesPerf4: filtRows0(payload.advSalesPerf4),
+        onTimePerf: filtRows0(payload.onTimePerf),
+        miscSales: filtRows0(payload.miscSales),
+      };
+    }
+
+    // Recompute summary & dailyLabourSummary when date range or includeToday changes
+    if ((dateFrom || dateTo || !includeToday) && payload.summary) {
+      const s = { ...payload.summary };
+      const dRows = payload.dailyRecords || [];
+      const activeDayRows = dRows.filter((r: any) => !r.isHoliday && r.dailyActual !== '-' && this.parseNum(r.dailyActual) > 0);
+      const mtdGp = (dateFrom || dateTo)
+        ? Number(dRows.reduce((acc: number, r: any) => acc + this.parseNum(r.dailyActual), 0).toFixed(2))
+        : Number(s.mtdGrossProfitTotal || 0);
+      const baseDays = (dateFrom || dateTo) ? Math.max(1, activeDayRows.length) : Math.max(1, Number(s.daysTraded || 1));
+      const daysTraded = includeToday ? baseDays : Math.max(1, baseDays - 1);
+      const totalWorkDays = Math.max(daysTraded, Number(s.totalWorkDays || 21));
+      const avgGp = Number((mtdGp / daysTraded).toFixed(2));
+      const projGp = Number((avgGp * totalWorkDays).toFixed(2));
+      s.mtdGrossProfitTotal = mtdGp;
+      s.invoiceMtdGrossProfitTotal = mtdGp;
+      s.daysTraded = daysTraded;
+      s.daysTradedPercentOfTarget = Number(((daysTraded / totalWorkDays) * 100).toFixed(1));
+      s.mtdDailyAverageGp = avgGp;
+      s.projectedEomGrossProfit = projGp;
+
+      const ls = payload.dailyLabourSummary ? { ...payload.dailyLabourSummary } : undefined;
+      if (ls) {
+        const lRows = payload.dailyLabourRecords || [];
+        const labMtd = (dateFrom || dateTo)
+          ? Number(lRows.reduce((acc: number, r: any) => acc + this.parseNum(r.dailyActual), 0).toFixed(2))
+          : Number(ls.mtdLabourGpTotal || 0);
+        const avgLab = Number((labMtd / daysTraded).toFixed(2));
+        const projLab = Number((avgLab * totalWorkDays).toFixed(2));
+        ls.mtdLabourGpTotal = labMtd;
+        ls.daysTraded = daysTraded;
+        ls.daysTradedPercentOfTarget = s.daysTradedPercentOfTarget;
+        ls.mtdDailyAverageLabourGp = avgLab;
+        ls.projectedEomLabourGp = projLab;
+      }
+
+      payload = { ...payload, summary: s, ...(ls ? { dailyLabourSummary: ls } : {}) };
     }
 
     // Overlay saved Monthly Targets if configured
@@ -519,15 +956,15 @@ export class ReportsService {
         };
       }
 
-      payload = { ...payload, summary, resolvedPeriod: pLabel };
+      payload = { ...payload, summary, resolvedPeriod: pLabel, filterOptions };
     } else {
-      payload = { ...payload, resolvedPeriod: pLabel };
+      payload = { ...payload, resolvedPeriod: pLabel, filterOptions };
     }
 
     return payload;
   }
 
-  async getOpenRo(dealerId?: number, period?: string) {
+  async getOpenRo(dealerId?: number, period?: string, filters: Record<string, string> = {}) {
     const parsedDealerId = dealerId ? Number(dealerId) : 783;
     const fromDb = await this.findReportFromDb('open-ro', dealerId, period);
     let payload: any;
@@ -581,12 +1018,319 @@ export class ReportsService {
       console.error('Error merging open_ro_notes:', e);
     }
 
-    return payload;
+    const allRows: any[] = payload.dataTable || [];
+    const filterOptions = {
+      makes: Array.from(new Set(allRows.map((r) => r.make).filter(Boolean))).sort(),
+      departments: Array.from(new Set(allRows.map((r) => r.department).filter(Boolean))).sort(),
+      categories: Array.from(new Set(allRows.map((r) => r.category).filter(Boolean))).sort(),
+      ageCats: Array.from(new Set(allRows.map((r) => r.age_cat).filter(Boolean))),
+      advisors: Array.from(new Set(allRows.map((r) => r.advisor).filter(Boolean))).sort(),
+      dealers: Array.from(new Set(allRows.map((r) => r.dealer).filter(Boolean))).sort(),
+    };
+
+    const make = this.isActiveFilter(filters?.make, ['Filter Makes']) ? filters.make.trim().toLowerCase() : '';
+    const department = this.isActiveFilter(filters?.department, ['Filter Departments']) ? filters.department.trim().toLowerCase() : '';
+    const category = this.isActiveFilter(filters?.category, ['Filter Categories']) ? filters.category.trim().toLowerCase() : '';
+    const ageCat = (filters?.ageCat || '').trim();
+    const advisor = (filters?.advisor || '').trim();
+    const partBo = (filters?.partBo || '').trim();
+    const dealerFilter = (filters?.dealer || '').trim();
+    const search = (filters?.search || '').trim().toLowerCase();
+
+    const anyFilter = Boolean(make || department || category || ageCat || advisor || partBo || dealerFilter || search);
+    if (!anyFilter) {
+      return { ...payload, filterOptions };
+    }
+
+    const filteredRows = allRows.filter((row: any) => {
+      if (make && String(row.make || '').toLowerCase() !== make) return false;
+      if (department && String(row.department || '').toLowerCase() !== department) return false;
+      if (category && String(row.category || '').toLowerCase() !== category) return false;
+      if (ageCat && row.age_cat !== ageCat) return false;
+      if (advisor && row.advisor !== advisor) return false;
+      if (partBo && row.part_bo !== partBo) return false;
+      if (dealerFilter && row.dealer !== dealerFilter) return false;
+      if (search) {
+        const match =
+          String(row.ro_no || '').toLowerCase().includes(search) ||
+          String(row.customer_name || '').toLowerCase().includes(search) ||
+          String(row.rego || '').toLowerCase().includes(search) ||
+          String(row.carline || '').toLowerCase().includes(search) ||
+          String(row.advisor || '').toLowerCase().includes(search) ||
+          String(row.advisor_notes || '').toLowerCase().includes(search) ||
+          String(row.make || '').toLowerCase().includes(search) ||
+          String(row.department || '').toLowerCase().includes(search);
+        if (!match) return false;
+      }
+      return true;
+    });
+
+    const ageBucketKey = (ageCatStr?: string) => {
+      const s = String(ageCatStr || '').trim();
+      if (s === '31-60') return 'age31_60';
+      if (s === '61-90') return 'age61_90';
+      if (s === '91-120') return 'age91_120';
+      if (s === '>120') return 'over120';
+      return 'current';
+    };
+
+    const emptyBuckets = () => ({ current: 0, age31_60: 0, age61_90: 0, age91_120: 0, over120: 0 });
+    const locMap = new Map<string, any>();
+    const ensureLoc = (loc: string) => {
+      if (!locMap.has(loc)) {
+        locMap.set(loc, {
+          ageSum: 0,
+          cnt: emptyBuckets(),
+          rev: emptyBuckets(),
+          hrs: emptyBuckets(),
+          costs: {
+            current: { c: 0, w: 0, i: 0 },
+            age31_60: { c: 0, w: 0, i: 0 },
+            age61_90: { c: 0, w: 0, i: 0 },
+            age91_120: { c: 0, w: 0, i: 0 },
+            over120: { c: 0, w: 0, i: 0 },
+          },
+        });
+      }
+      return locMap.get(loc);
+    };
+
+    for (const r of filteredRows) {
+      const loc = r.dealer || 'Service';
+      const bk = ageBucketKey(r.age_cat);
+      const entry = ensureLoc(loc);
+      const cCost = this.parseNum(r.open_c_cost);
+      const wCost = this.parseNum(r.open_w_cost);
+      const iCost = this.parseNum(r.open_i_cost);
+      const cHrs = this.parseNum(r.open_c_hrs);
+      const wHrs = this.parseNum(r.open_w_hrs);
+      const iHrs = this.parseNum(r.open_i_hrs);
+      const rev = typeof r.open_ro_amt_num === 'number' ? r.open_ro_amt_num : this.parseNum(r.open_ro_amt);
+      entry.ageSum += Number(r.age || 0);
+      entry.cnt[bk] += 1;
+      entry.rev[bk] += rev;
+      entry.hrs[bk] += cHrs + wHrs + iHrs;
+      entry.costs[bk].c += cCost;
+      entry.costs[bk].w += wCost;
+      entry.costs[bk].i += iCost;
+    }
+
+    const bucketKeys = ['current', 'age31_60', 'age61_90', 'age91_120', 'over120'] as const;
+    const countRows: any[] = [];
+    const revRows: any[] = [];
+    const hrsRows: any[] = [];
+    const costRows: any[] = [];
+    const totCnt: any = { location: 'Total', ...emptyBuckets(), total: 0 };
+    const totRev: any = { location: 'Total', ...emptyBuckets(), total: 0 };
+    const totHrs: any = { location: 'Total', ...emptyBuckets(), total: 0 };
+    const totCosts: any = {
+      current: { c: 0, w: 0, i: 0 },
+      age31_60: { c: 0, w: 0, i: 0 },
+      age61_90: { c: 0, w: 0, i: 0 },
+      age91_120: { c: 0, w: 0, i: 0 },
+      over120: { c: 0, w: 0, i: 0 },
+    };
+    const grand = { c: 0, w: 0, i: 0, total: 0 };
+
+    for (const [loc, e] of locMap.entries()) {
+      const cTot = bucketKeys.reduce((s, k) => s + e.cnt[k], 0);
+      const rTot = bucketKeys.reduce((s, k) => s + e.rev[k], 0);
+      const hTot = bucketKeys.reduce((s, k) => s + e.hrs[k], 0);
+      const tp = cTot > 0 ? Number((e.ageSum / cTot).toFixed(1)) : 0;
+      countRows.push({ location: loc, throughputDays: tp, ...e.cnt, total: cTot });
+      revRows.push({
+        location: loc,
+        ...Object.fromEntries(bucketKeys.map((k) => [k, Number(e.rev[k].toFixed(2))])),
+        total: Number(rTot.toFixed(2)),
+      });
+      hrsRows.push({
+        location: loc,
+        ...Object.fromEntries(bucketKeys.map((k) => [k, Number(e.hrs[k].toFixed(2))])),
+        total: Number(hTot.toFixed(2)),
+      });
+
+      const locC = bucketKeys.reduce((s, k) => s + e.costs[k].c, 0);
+      const locW = bucketKeys.reduce((s, k) => s + e.costs[k].w, 0);
+      const locI = bucketKeys.reduce((s, k) => s + e.costs[k].i, 0);
+      costRows.push({
+        location: loc,
+        ...Object.fromEntries(
+          bucketKeys.map((k) => [
+            k,
+            {
+              c: Number(e.costs[k].c.toFixed(2)),
+              w: Number(e.costs[k].w.toFixed(2)),
+              i: Number(e.costs[k].i.toFixed(2)),
+            },
+          ]),
+        ),
+        total: {
+          c: Number(locC.toFixed(2)),
+          w: Number(locW.toFixed(2)),
+          i: Number(locI.toFixed(2)),
+          total: Number((locC + locW + locI).toFixed(2)),
+        },
+      });
+
+      for (const k of bucketKeys) {
+        totCnt[k] += e.cnt[k];
+        totRev[k] = Number((totRev[k] + e.rev[k]).toFixed(2));
+        totHrs[k] = Number((totHrs[k] + e.hrs[k]).toFixed(2));
+        totCosts[k].c = Number((totCosts[k].c + e.costs[k].c).toFixed(2));
+        totCosts[k].w = Number((totCosts[k].w + e.costs[k].w).toFixed(2));
+        totCosts[k].i = Number((totCosts[k].i + e.costs[k].i).toFixed(2));
+      }
+      totCnt.total += cTot;
+      totRev.total = Number((totRev.total + rTot).toFixed(2));
+      totHrs.total = Number((totHrs.total + hTot).toFixed(2));
+      grand.c = Number((grand.c + locC).toFixed(2));
+      grand.w = Number((grand.w + locW).toFixed(2));
+      grand.i = Number((grand.i + locI).toFixed(2));
+      grand.total = Number((grand.c + grand.w + grand.i).toFixed(2));
+    }
+
+    const totalThroughput = filteredRows.length > 0
+      ? Number((filteredRows.reduce((s, r) => s + Number(r.age || 0), 0) / filteredRows.length).toFixed(1))
+      : 0;
+    const pctMap = {
+      ...Object.fromEntries(
+        bucketKeys.map((k) => [
+          k,
+          totCnt.total > 0 ? `${((totCnt[k] / totCnt.total) * 100).toFixed(1)}%` : '0.0%',
+        ]),
+      ),
+      total: totCnt.total > 0 ? '100.0%' : '0.0%',
+    };
+
+    return {
+      ...payload,
+      filterOptions,
+      throughputDays: totalThroughput,
+      roCountByAge: { rows: countRows, totals: totCnt, percentages: pctMap },
+      roRevenueByAge: { rows: revRows, totals: totRev },
+      roWipHoursByAge: { rows: hrsRows, totals: totHrs },
+      roCostsByAgeAndSalesCategory: { rows: costRows, totals: totCosts, grandTotals: grand },
+      dataTable: filteredRows,
+      totalEntriesCount: filteredRows.length,
+    };
   }
 
-  async getOpenWty(dealerId?: number, period?: string) {
+  async getOpenWty(dealerId?: number, period?: string, filters: Record<string, string> = {}) {
     const fromDb = await this.findReportFromDb('open-wty', dealerId, period);
-    if (fromDb) return fromDb;
+    const make = this.isActiveFilter(filters?.make, ['Filter Makes']) ? filters.make.trim().toLowerCase() : '';
+    const category = this.isActiveFilter(filters?.category, ['Filter Categories']) ? filters.category.trim().toLowerCase() : '';
+
+    const openRoDoc = await this.findReportFromDb('open-ro', dealerId, period);
+    const openRows: any[] = openRoDoc?.dataTable || [];
+    const filterOptions = {
+      makes: Array.from(new Set(openRows.map((r) => r.make).filter(Boolean))).sort(),
+      categories: Array.from(new Set(openRows.map((r) => r.category).filter(Boolean))).sort(),
+    };
+
+    if ((make || category) && openRows.length > 0) {
+      const statusOrder = ['Sub Time Expired', 'In Progress', 'No Tech Clocking', 'Sub Due NOW'];
+      const colors: Record<string, string> = {
+        'Sub Time Expired': '#3366cc',
+        'In Progress': '#109618',
+        'No Tech Clocking': '#dc3912',
+        'Sub Due NOW': '#ff9900',
+      };
+      const emptyB = () => ({ current: 0, age31_60: 0, age61_90: 0, age91_120: 0, over120: 0, total: 0 });
+      const roSt: Record<string, any> = Object.fromEntries(statusOrder.map((st) => [st, { status: st, ...emptyB() }]));
+      const costSt: Record<string, any> = Object.fromEntries(statusOrder.map((st) => [st, { status: st, ...emptyB() }]));
+      const bucketKey = (ageCat?: string) => {
+        if (ageCat === '31-60') return 'age31_60';
+        if (ageCat === '61-90') return 'age61_90';
+        if (ageCat === '91-120') return 'age91_120';
+        if (ageCat === '>120') return 'over120';
+        return 'current';
+      };
+
+      for (const r of openRows) {
+        const wCost = this.parseNum(r.open_w_cost);
+        const cCost = this.parseNum(r.open_c_cost);
+        const iCost = this.parseNum(r.open_i_cost);
+        const rowCat = String(r.category || '').toLowerCase();
+        if (category) {
+          if (rowCat !== category) continue;
+        } else if (!(wCost > 0 || rowCat === 'warranty')) {
+          continue;
+        }
+        if (make && String(r.make || '').toLowerCase() !== make) continue;
+
+        const hasClock = Boolean(String(r.last_clock_date || '').trim());
+        const ageDays = Number(r.age || 0);
+        const st = !hasClock
+          ? 'No Tech Clocking'
+          : ageDays > 30
+            ? 'Sub Time Expired'
+            : ageDays >= 21
+              ? 'Sub Due NOW'
+              : 'In Progress';
+        const bk = bucketKey(r.age_cat);
+        const amt = wCost > 0 ? wCost : (category && category !== 'warranty' ? cCost + iCost : 0);
+        roSt[st][bk] += 1;
+        roSt[st].total += 1;
+        costSt[st][bk] += amt;
+        costSt[st].total += amt;
+      }
+
+      const bKeys = ['current', 'age31_60', 'age61_90', 'age91_120', 'over120'] as const;
+      const totCounts: any = { status: 'Grand Total', ...emptyB() };
+      const totCosts: any = { status: 'Grand Total', ...emptyB() };
+      for (const st of statusOrder) {
+        for (const bk of bKeys) {
+          totCounts[bk] += roSt[st][bk];
+          totCosts[bk] += costSt[st][bk];
+          costSt[st][bk] = Number(costSt[st][bk].toFixed(2));
+        }
+        totCounts.total += roSt[st].total;
+        totCosts.total += costSt[st].total;
+        costSt[st].total = Number(costSt[st].total.toFixed(2));
+      }
+      for (const bk of bKeys) totCosts[bk] = Number(totCosts[bk].toFixed(2));
+      totCosts.total = Number(totCosts.total.toFixed(2));
+
+      const pcts = {
+        ...Object.fromEntries(
+          bKeys.map((k) => [k, totCounts.total > 0 ? `${((totCounts[k] / totCounts.total) * 100).toFixed(1)}%` : '0.0%']),
+        ),
+        total: totCounts.total > 0 ? '100.0%' : '0.0%',
+      };
+
+      const base = fromDb || {};
+      return {
+        ...base,
+        filterOptions,
+        roTotalsByClaimStatus: {
+          rows: statusOrder.map((st) => roSt[st]),
+          grandTotal: totCounts,
+          percentages: pcts,
+          pieChart: statusOrder
+            .filter((st) => roSt[st].total > 0)
+            .map((st) => ({
+              name: st,
+              pct: totCounts.total > 0 ? Number(((roSt[st].total / totCounts.total) * 100).toFixed(1)) : 0,
+              count: roSt[st].total,
+              color: colors[st],
+            })),
+        },
+        wtyCostByClaimStatus: {
+          rows: statusOrder.map((st) => costSt[st]),
+          grandTotal: totCosts,
+          pieChart: statusOrder
+            .filter((st) => costSt[st].total > 0)
+            .map((st) => ({
+              name: st,
+              pct: totCosts.total > 0 ? Number(((costSt[st].total / totCosts.total) * 100).toFixed(1)) : 0,
+              amount: costSt[st].total,
+              color: colors[st],
+            })),
+        },
+      };
+    }
+
+    if (fromDb) return { ...fromDb, filterOptions };
 
     const data = this.readJsonFile('open-wty.json');
     if (!data) return { error: 'Open Warranty data not available' };
@@ -720,9 +1464,21 @@ export class ReportsService {
     return data;
   }
 
-  async getDeptLabour(dealerId?: number, period?: string) {
+  async getDeptLabour(dealerId?: number, period?: string, filters: Record<string, string> = {}) {
     const fromDb = await this.findReportFromDb('dept-labour', dealerId, period);
-    if (fromDb) return fromDb;
+    const search = (filters?.search || '').trim().toLowerCase();
+    const filterDetailed = (payload: any) => {
+      if (!search || !payload) return payload;
+      return {
+        ...payload,
+        detailedTypes: (payload.detailedTypes || []).filter(
+          (row: any) =>
+            String(row.saleType || '').toLowerCase().includes(search) ||
+            String(row.category || '').toLowerCase().includes(search),
+        ),
+      };
+    };
+    if (fromDb) return filterDetailed(fromDb);
 
     if (dealerId === 785) {
       // Cranbourne Hyundai & Chery
@@ -1032,13 +1788,29 @@ export class ReportsService {
         { category: 'Customer', saleType: 'SPLIT WTY', noInv: 3, salesMix: '0.07%', roCost: 7.67, roSold: 2.32, roSoldAmt: 408.14, hrsPerInv: 0.77, labPerInv: 136.05, effRate: 175.92, stdRate: 177.27, rcvyRate: 53.21, effPct: '30.25%', lostGross: 287.81 },
         { category: 'Internal', saleType: 'INTERNAL', noInv: 1464, salesMix: '31.56%', roCost: 1137.32, roSold: 1470.29, roSoldAmt: 182694.71, hrsPerInv: 1.00, labPerInv: 124.79, effRate: 124.26, stdRate: 125.00, rcvyRate: 160.64, effPct: '129.28%', lostGross: 0 },
         { category: 'Warranty', saleType: 'WARRANTY', noInv: 692, salesMix: '13.96%', roCost: 649.24, roSold: 487.96, roSoldAmt: 80785.44, hrsPerInv: 0.71, labPerInv: 116.74, effRate: 165.56, stdRate: 146.32, rcvyRate: 124.43, effPct: '75.16%', lostGross: 10681.06 },
-      ],
+      ].filter((row) =>
+        !search || row.saleType.toLowerCase().includes(search) || row.category.toLowerCase().includes(search),
+      ),
     };
   }
 
-  async getNonProd(dealerId?: number, period?: string) {
+  async getNonProd(dealerId?: number, period?: string, filters: Record<string, string> = {}) {
     const fromDb = await this.findReportFromDb('non-prod', dealerId, period);
-    if (fromDb) return fromDb;
+    const search = (filters?.search || '').trim().toLowerCase();
+    const filterNonProd = (payload: any) => {
+      if (!search || !payload) return payload;
+      return {
+        ...payload,
+        techDetails: (payload.techDetails || []).filter(
+          (t: any) =>
+            String(t.name || '').toLowerCase().includes(search) ||
+            String(t.id || '').toLowerCase().includes(search) ||
+            String(t.location || '').toLowerCase().includes(search) ||
+            String(t.classification || '').toLowerCase().includes(search),
+        ),
+      };
+    };
+    if (fromDb) return filterNonProd(fromDb);
 
     const allTableHours = [
       { location: 'Booran Cheltenham', cleaning: 38.74, training: 0.92, roadTest: 7.10, office: 0.97, ss: 0.00, total: 47.73 },
@@ -1164,22 +1936,22 @@ export class ReportsService {
     };
   }
 
-  getPartsDeptPerformance(dealerId?: number, period?: string) {
+  getPartsDeptPerformance(dealerId?: number, period?: string, filters: Record<string, string> = {}) {
     const data = this.readJsonFile('parts-data.json');
     const base = data?.deptPerformance;
     if (!base) return { error: 'Parts Dept Performance data not found' };
 
+    let payload: any = base;
     if (dealerId === 785) {
-      // Cranbourne Hyundai & Chery
       const cranInvoices = (base.invoices || []).filter((inv: any) =>
-        inv.invNo?.startsWith('HY') || inv.counterman?.includes('NICK') || inv.site?.includes('Cranbourne')
+        inv.invNo?.startsWith('HY') || inv.counterman?.includes('NICK') || inv.site?.includes('Cranbourne'),
       );
       const cranCountermen = (base.salesByCounterman || []).filter((cm: any) =>
-        cm.name?.includes('NICK') || cm.code === 'NS'
+        cm.name?.includes('NICK') || cm.code === 'NS',
       );
       const cranTotalSales = 54640.66;
       const cranTotalGp = 14297.92;
-      return {
+      payload = {
         ...base,
         dealership: 'Cranbourne Hyundai & Chery',
         kpis: {
@@ -1197,7 +1969,7 @@ export class ReportsService {
           pendingInvsValue: 1250.00,
         },
         salesByCounterman: cranCountermen.length > 0 ? cranCountermen : [
-          { code: 'NS', name: 'NICK SHEARN', sales: 54640.66, gp: 14297.92, gpPercent: 26.17, lines: 612, invCount: 235 }
+          { code: 'NS', name: 'NICK SHEARN', sales: 54640.66, gp: 14297.92, gpPercent: 26.17, lines: 612, invCount: 235 },
         ],
         salesByRegion: [
           { region: 'Cranbourne Local', partsSales: 48920.40, partsGp: 13100.12, gpPercent: 26.8, noInvs: 215 },
@@ -1205,19 +1977,16 @@ export class ReportsService {
         ],
         invoices: cranInvoices.length > 0 ? cranInvoices : base.invoices.slice(0, 10),
       };
-    }
-
-    if (dealerId === 794) {
-      // Booran Cheltenham
+    } else if (dealerId === 794) {
       const chelInvoices = (base.invoices || []).filter((inv: any) =>
-        !inv.invNo?.startsWith('HY') && !inv.counterman?.includes('NICK')
+        !inv.invNo?.startsWith('HY') && !inv.counterman?.includes('NICK'),
       );
       const chelCountermen = (base.salesByCounterman || []).filter((cm: any) =>
-        !cm.name?.includes('NICK') && cm.code !== 'NS'
+        !cm.name?.includes('NICK') && cm.code !== 'NS',
       );
       const chelTotalSales = 81960.99;
       const chelTotalGp = 19744.74;
-      return {
+      payload = {
         ...base,
         dealership: 'Booran Cheltenham',
         kpis: {
@@ -1243,40 +2012,57 @@ export class ReportsService {
       };
     }
 
-    // Default: Booran Cheltenham Group (783)
-    return base;
+    const saleCat = this.isActiveFilter(filters?.saleCat) ? filters.saleCat.trim() : '';
+    const saleType = this.isActiveFilter(filters?.saleType) ? filters.saleType.trim() : '';
+    const make = this.isActiveFilter(filters?.make) ? filters.make.trim() : '';
+    const search = (filters?.search || '').trim().toLowerCase();
+    if (saleCat || saleType || make || search) {
+      const invoices = (payload.invoices || []).filter((inv: any) => {
+        if (saleCat && inv.saleCategory !== saleCat) return false;
+        if (saleType && !String(inv.saleType || '').includes(saleType)) return false;
+        if (make && inv.acctgMake !== make) return false;
+        if (search) {
+          const m =
+            String(inv.invoiceNo || '').toLowerCase().includes(search) ||
+            String(inv.customerName || '').toLowerCase().includes(search) ||
+            String(inv.counterman || '').toLowerCase().includes(search) ||
+            String(inv.saleType || '').toLowerCase().includes(search);
+          if (!m) return false;
+        }
+        return true;
+      });
+      payload = { ...payload, invoices };
+    }
+    return payload;
   }
 
-  getPartsFranchisePerformance(dealerId?: number, period?: string) {
+  getPartsFranchisePerformance(dealerId?: number, period?: string, filters: Record<string, string> = {}) {
     const data = this.readJsonFile('parts-data.json');
     const base = data?.franchisePerformance;
     if (!base) return { error: 'Parts Franchise Performance data not found' };
 
+    let payload: any = base;
     if (dealerId === 785) {
-      // Cranbourne Hyundai & Chery
       const filteredMakes = (base.salesByMake || []).filter((m: any) =>
-        m.make === 'CHERY' || m.make === 'HYUNDAI' || m.code === 'CY' || m.code === 'HY'
+        m.make === 'CHERY' || m.make === 'HYUNDAI' || m.code === 'CY' || m.code === 'HY',
       );
       const filteredRaw = (base.rawSales || []).filter((r: any) =>
-        r.make === 'CHERY' || r.make === 'HYUNDAI'
+        r.make === 'CHERY' || r.make === 'HYUNDAI',
       );
-      return {
+      payload = {
         ...base,
         dealership: 'Cranbourne Hyundai & Chery',
         salesByMake: filteredMakes.length > 0 ? filteredMakes : base.salesByMake,
         rawSales: filteredRaw.length > 0 ? filteredRaw : base.rawSales,
       };
-    }
-
-    if (dealerId === 794) {
-      // Booran Cheltenham
+    } else if (dealerId === 794) {
       const filteredMakes = (base.salesByMake || []).filter((m: any) =>
-        m.make !== 'CHERY' && m.make !== 'HYUNDAI'
+        m.make !== 'CHERY' && m.make !== 'HYUNDAI',
       );
       const filteredRaw = (base.rawSales || []).filter((r: any) =>
-        r.make !== 'CHERY' && r.make !== 'HYUNDAI'
+        r.make !== 'CHERY' && r.make !== 'HYUNDAI',
       );
-      return {
+      payload = {
         ...base,
         dealership: 'Booran Cheltenham',
         salesByMake: filteredMakes.length > 0 ? filteredMakes : base.salesByMake,
@@ -1284,84 +2070,129 @@ export class ReportsService {
       };
     }
 
-    return base;
+    const franchise = this.isActiveFilter(filters?.franchise) ? filters.franchise.trim().toLowerCase() : '';
+    const search = (filters?.search || '').trim().toLowerCase();
+    if (franchise || search) {
+      const rawSales = (payload.rawSales || []).filter((s: any) => {
+        if (franchise && !String(s.make || '').toLowerCase().includes(franchise)) return false;
+        if (search) {
+          const m =
+            String(s.invoiceNo || '').toLowerCase().includes(search) ||
+            String(s.make || '').toLowerCase().includes(search) ||
+            String(s.source || '').toLowerCase().includes(search) ||
+            String(s.counterman || '').toLowerCase().includes(search);
+          if (!m) return false;
+        }
+        return true;
+      });
+      const salesByMake = franchise
+        ? (payload.salesByMake || []).filter((m: any) => String(m.make || '').toLowerCase().includes(franchise))
+        : payload.salesByMake;
+      payload = { ...payload, rawSales, salesByMake };
+    }
+    return payload;
   }
 
-  getPartsPending(dealerId?: number, period?: string) {
+  getPartsPending(dealerId?: number, period?: string, filters: Record<string, string> = {}) {
     const data = this.readJsonFile('parts-data.json');
     const base = data?.pendingAnalysis;
     if (!base) return { error: 'Parts Pending data not found' };
 
+    let payload: any = base;
     if (dealerId === 785) {
-      // Cranbourne Hyundai & Chery
       const filtered = (base.pendingInvoices || []).filter((inv: any) =>
-        inv.acctgMake === 'HY' || inv.acctgMake === 'CY' || inv.counterman?.includes('NICK')
+        inv.acctgMake === 'HY' || inv.acctgMake === 'CY' || inv.counterman?.includes('NICK'),
       );
-      return {
+      payload = {
         ...base,
         dealership: 'Cranbourne Hyundai & Chery',
         pendingInvoices: filtered.length > 0 ? filtered : base.pendingInvoices,
         countermanSummary: (base.countermanSummary || []).filter((c: any) =>
-          c.counterman?.includes('NICK') || c.name?.includes('NICK')
+          c.counterman?.includes('NICK') || c.name?.includes('NICK'),
         ),
       };
-    }
-
-    if (dealerId === 794) {
-      // Booran Cheltenham
+    } else if (dealerId === 794) {
       const filtered = (base.pendingInvoices || []).filter((inv: any) =>
-        inv.acctgMake !== 'HY' && inv.acctgMake !== 'CY' && !inv.counterman?.includes('NICK')
+        inv.acctgMake !== 'HY' && inv.acctgMake !== 'CY' && !inv.counterman?.includes('NICK'),
       );
-      return {
+      payload = {
         ...base,
         dealership: 'Booran Cheltenham',
         pendingInvoices: filtered.length > 0 ? filtered : base.pendingInvoices,
         countermanSummary: (base.countermanSummary || []).filter((c: any) =>
-          !c.counterman?.includes('NICK') && !c.name?.includes('NICK')
+          !c.counterman?.includes('NICK') && !c.name?.includes('NICK'),
         ),
       };
     }
 
-    return base;
+    const search = (filters?.search || '').trim().toLowerCase();
+    if (search) {
+      payload = {
+        ...payload,
+        pendingInvoices: (payload.pendingInvoices || []).filter(
+          (inv: any) =>
+            String(inv.invoiceNo || '').toLowerCase().includes(search) ||
+            String(inv.customerName || '').toLowerCase().includes(search) ||
+            String(inv.counterman || '').toLowerCase().includes(search),
+        ),
+      };
+    }
+    return payload;
   }
 
-  getPartsCustomerSales(dealerId?: number, period?: string) {
+  getPartsCustomerSales(dealerId?: number, period?: string, filters: Record<string, string> = {}) {
     const data = this.readJsonFile('parts-data.json');
     const base = data?.customerSales;
     if (!base) return { error: 'Parts Customer Sales data not found' };
 
+    let payload: any = base;
     if (dealerId === 785) {
-      // Cranbourne: focus on customers with Chery/Hyundai sales
       const filtered = (base.customers || []).filter((c: any) => (c.cy || 0) > 0 || (c.hy || 0) > 0);
-      return {
+      payload = {
         ...base,
         dealership: 'Cranbourne Hyundai & Chery',
         customers: filtered.length > 0 ? filtered : base.customers,
       };
-    }
-
-    if (dealerId === 794) {
-      // Cheltenham: focus on customers with Nissan/other sales
+    } else if (dealerId === 794) {
       const filtered = (base.customers || []).filter((c: any) => (c.ng || 0) > 0 || (c.ty || 0) > 0);
-      return {
+      payload = {
         ...base,
         dealership: 'Booran Cheltenham',
         customers: filtered.length > 0 ? filtered : base.customers,
       };
     }
 
-    return base;
+    const make = this.isActiveFilter(filters?.make) ? filters.make.trim().toUpperCase() : '';
+    const search = (filters?.search || '').trim().toLowerCase();
+    if (make || search) {
+      const customers = (payload.customers || []).filter((c: any) => {
+        if (make === 'CY' && !(c.cy > 0)) return false;
+        if (make === 'HY' && !(c.hy > 0)) return false;
+        if (make === 'NG' && !(c.ng > 0)) return false;
+        if (make === 'TY' && !(c.ty > 0)) return false;
+        if (search) {
+          const m =
+            String(c.custNo || '').toLowerCase().includes(search) ||
+            String(c.customerName || '').toLowerCase().includes(search) ||
+            String(c.saleType || '').toLowerCase().includes(search);
+          if (!m) return false;
+        }
+        return true;
+      });
+      payload = { ...payload, customers };
+    }
+    return payload;
   }
 
-  getPartsInventory(dealerId?: number, period?: string) {
+  getPartsInventory(dealerId?: number, period?: string, filters: Record<string, string> = {}) {
     const data = this.readJsonFile('parts-data.json');
     const base = data?.inventoryAnalysis;
     if (!base) return { error: 'Parts Inventory data not found' };
 
+    let payload: any = base;
     if (dealerId === 785) {
-      // Cranbourne: Chery & Hyundai inventory
       const isCranbourne = (m: string) => m === 'CHERY' || m === 'HYUNDAI';
-      return {
+      payload = {
         ...base,
         dealership: 'Cranbourne Hyundai & Chery',
         summaryByMake: (base.summaryByMake || []).filter((s: any) => isCranbourne(s.make)),
@@ -1373,12 +2204,9 @@ export class ReportsService {
         partsNeverSold: (base.partsNeverSold || []).filter((s: any) => isCranbourne(s.make)),
         rawInventory: (base.rawInventory || []).filter((r: any) => isCranbourne(r.make)),
       };
-    }
-
-    if (dealerId === 794) {
-      // Cheltenham: other makes
+    } else if (dealerId === 794) {
       const isCheltenham = (m: string) => m !== 'CHERY' && m !== 'HYUNDAI';
-      return {
+      payload = {
         ...base,
         dealership: 'Booran Cheltenham',
         summaryByMake: (base.summaryByMake || []).filter((s: any) => isCheltenham(s.make)),
@@ -1392,7 +2220,129 @@ export class ReportsService {
       };
     }
 
-    return base;
+    const makeSet = new Set<string>();
+    (payload.summaryByMake || []).forEach((item: any) => item.make && makeSet.add(item.make));
+    (payload.summaryByAge || []).forEach((g: any) => (g.makes || []).forEach((m: any) => m.make && makeSet.add(m.make)));
+    (payload.rawInventory || []).forEach((r: any) => r.make && makeSet.add(r.make));
+    const periodSet = new Set<string>();
+    (payload.summaryByAge || []).forEach((g: any) => g.period && periodSet.add(g.period));
+    (payload.summaryByMake || []).forEach((i: any) => (i.periods || []).forEach((p: any) => p.period && periodSet.add(p.period)));
+    (payload.rawInventory || []).forEach((r: any) => r.agePeriod && periodSet.add(r.agePeriod));
+    const standardOrder = ['Current', '1-3 mths', '4-6 mths', '7-9 mths', '10-12 mths', '13-24 mths', '25+ mths'];
+    const foundP = Array.from(periodSet);
+    const filterOptions = {
+      makes: Array.from(makeSet).sort(),
+      agePeriods: standardOrder.filter((s) => foundP.includes(s)).concat(foundP.filter((s) => !standardOrder.includes(s))),
+    };
+
+    const make = this.isActiveFilter(filters?.make) ? filters.make.trim() : '';
+    const agePeriod = this.isActiveFilter(filters?.agePeriod) ? filters.agePeriod.trim() : '';
+    const incNegQoh = filters?.incNegQoh !== 'false';
+    const search = (filters?.search || '').trim().toLowerCase();
+
+    if (!make && !agePeriod && incNegQoh && !search) {
+      return { ...payload, filterOptions };
+    }
+
+    const sumInv = (rows: any[]) =>
+      rows.reduce(
+        (acc: any, r: any) => ({
+          lines: acc.lines + (r.lines || 0),
+          qoh: acc.qoh + (r.qoh || 0),
+          qohValue: acc.qohValue + (r.qohValue || 0),
+          qavl: acc.qavl + (r.qavl || 0),
+          qavlValue: acc.qavlValue + (r.qavlValue || 0),
+          qpr: acc.qpr + (r.qpr || 0),
+          qprValue: acc.qprValue + (r.qprValue || 0),
+          qps: acc.qps + (r.qps || 0),
+          qpsValue: acc.qpsValue + (r.qpsValue || 0),
+          qrobo: acc.qrobo + (r.qrobo || 0),
+          qroboValue: acc.qroboValue + (r.qroboValue || 0),
+          openRoQty: acc.openRoQty + (r.openRoQty || 0),
+          openRoValue: acc.openRoValue + (r.openRoValue || 0),
+        }),
+        { lines: 0, qoh: 0, qohValue: 0, qavl: 0, qavlValue: 0, qpr: 0, qprValue: 0, qps: 0, qpsValue: 0, qrobo: 0, qroboValue: 0, openRoQty: 0, openRoValue: 0 },
+      );
+
+    const summaryByMake = (payload.summaryByMake || [])
+      .filter((g: any) => !make || g.make === make)
+      .map((g: any) => {
+        const periods = (g.periods || []).filter((r: any) => {
+          if (agePeriod && r.period !== agePeriod) return false;
+          if (!incNegQoh && (r.qoh < 0 || r.qohValue < 0)) return false;
+          return true;
+        });
+        return { ...g, periods, totals: !agePeriod && incNegQoh ? g.totals : sumInv(periods) };
+      })
+      .filter((g: any) => g.periods.length > 0);
+
+    const summaryByAge = (payload.summaryByAge || [])
+      .filter((g: any) => !agePeriod || g.period === agePeriod)
+      .map((g: any) => {
+        const makes = (g.makes || []).filter((m: any) => {
+          if (make && m.make !== make) return false;
+          if (!incNegQoh && (m.qoh < 0 || m.qohValue < 0)) return false;
+          return true;
+        });
+        return { ...g, makes, totals: !make && incNegQoh ? g.totals : sumInv(makes) };
+      })
+      .filter((g: any) => g.makes.length > 0);
+
+    const summaryBySource = (payload.summaryBySource || [])
+      .filter((g: any) => !make || g.make === make)
+      .map((g: any) => {
+        const sources = (g.sources || []).filter((r: any) => incNegQoh || (r.qoh >= 0 && r.qohValue >= 0));
+        return { ...g, sources, totals: incNegQoh ? g.totals : sumInv(sources) };
+      })
+      .filter((g: any) => g.sources.length > 0);
+
+    const partsNeverSold = (payload.partsNeverSold || [])
+      .filter((g: any) => !make || g.make === make)
+      .map((g: any) => {
+        const periods = (g.periods || []).filter((r: any) => {
+          if (agePeriod && r.period !== agePeriod) return false;
+          if (!incNegQoh && (r.qoh < 0 || r.qohValue < 0)) return false;
+          return true;
+        });
+        return { ...g, periods, totals: !agePeriod && incNegQoh ? g.totals : sumInv(periods) };
+      })
+      .filter((g: any) => g.periods.length > 0);
+
+    const rawInventory = (payload.rawInventory || []).filter((p: any) => {
+      if (make && p.make !== make) return false;
+      if (agePeriod && p.agePeriod !== agePeriod) return false;
+      if (!incNegQoh && p.qoh < 0) return false;
+      if (search) {
+        const m =
+          String(p.partNo || '').toLowerCase().includes(search) ||
+          String(p.description || '').toLowerCase().includes(search) ||
+          String(p.source || '').toLowerCase().includes(search) ||
+          String(p.make || '').toLowerCase().includes(search);
+        if (!m) return false;
+      }
+      return true;
+    });
+
+    const pfrRows = (payload.partsForReturn?.rows || []).filter((r: any) => !make || r.make === make);
+    const pfrTotals = pfrRows.reduce(
+      (a: any, r: any) => ({
+        lines: a.lines + (r.lines || 0),
+        retPartsValue: a.retPartsValue + (r.retPartsValue || 0),
+        retPenaltyValue: a.retPenaltyValue + (r.retPenaltyValue || 0),
+      }),
+      { lines: 0, retPartsValue: 0, retPenaltyValue: 0 },
+    );
+
+    return {
+      ...payload,
+      filterOptions,
+      summaryByMake,
+      summaryByAge,
+      summaryBySource,
+      partsNeverSold,
+      partsForReturn: payload.partsForReturn ? { ...payload.partsForReturn, rows: pfrRows, totals: pfrTotals } : payload.partsForReturn,
+      rawInventory,
+    };
   }
 
   async syncFromSource(params?: any) {
