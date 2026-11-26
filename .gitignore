@@ -30,3 +30,11 @@ Thumbs.db
 # Environment
 .env.local
 .env.*.local
+
+# Python / ERA sync
+__pycache__/
+*.py[cod]
+erapower_service_downloads/
+erapower_downloads/
+scripts/erapower_service_downloads/
+scripts/erapower_downloads/
