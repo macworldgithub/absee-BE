@@ -1,9 +1,65 @@
 import { Injectable } from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
+import { Model } from 'mongoose';
 import * as fs from 'fs';
 import * as path from 'path';
+import {
+  Report,
+  ReportDocument,
+  SyncLog,
+  SyncLogDocument,
+  OpenRoNote,
+  OpenRoNoteDocument,
+  MonthlyTarget,
+  MonthlyTargetDocument,
+} from './schemas/report.schema';
 
 @Injectable()
 export class ReportsService {
+  constructor(
+    @InjectModel(Report.name)
+    private readonly reportModel: Model<ReportDocument>,
+    @InjectModel(SyncLog.name)
+    private readonly syncLogModel: Model<SyncLogDocument>,
+    @InjectModel(OpenRoNote.name)
+    private readonly openRoNoteModel: Model<OpenRoNoteDocument>,
+    @InjectModel(MonthlyTarget.name)
+    private readonly monthlyTargetModel: Model<MonthlyTargetDocument>,
+  ) {}
+
+  private async findReportFromDb(
+    reportType: string,
+    dealerId?: number,
+    period?: string,
+  ): Promise<any | null> {
+    try {
+      const targetDealerId = dealerId ? Number(dealerId) : 783;
+      const cleanPeriod = period ? period.replace(/^Current Report:\s*/i, '').trim() : '';
+      const query: Record<string, any> = {
+        reportType,
+        dealerId: targetDealerId,
+      };
+      if (cleanPeriod && cleanPeriod.toLowerCase() !== 'latest') {
+        query.period = cleanPeriod;
+      }
+      const doc = await this.reportModel
+        .findOne(query)
+        .sort({ dateEnd: -1, updatedAt: -1 })
+        .lean()
+        .exec();
+      if (doc && doc.data) {
+        return {
+          ...doc.data,
+          _source: doc.source || 'eraPower',
+          _syncedAt: (doc as any).updatedAt || null,
+        };
+      }
+    } catch (e) {
+      console.error(`MongoDB lookup error for ${reportType}:`, e);
+    }
+    return null;
+  }
+
   private getDataPath(filename: string): string {
     const candidates = [
       path.join(__dirname, '..', 'data', filename),
@@ -30,15 +86,31 @@ export class ReportsService {
     return null;
   }
 
-  getPeriods(): string[] {
-    return [
+  async getPeriods(): Promise<string[]> {
+    const defaults = [
       'Oct 2026', 'Sep 2026', 'Aug 2026', 'Jul 2026', 'Jun 2026',
       'May 2026', 'Apr 2026', 'Mar 2026', 'Feb 2026', 'Jan 2026',
       'Dec 2025', 'Nov 2025', 'Oct 2025',
     ];
+    try {
+      const rows = await this.reportModel
+        .aggregate([
+          { $group: { _id: '$period', maxEnd: { $max: '$dateEnd' } } },
+          { $sort: { maxEnd: -1 } },
+        ])
+        .exec();
+      const dbPeriods = rows.map((r) => r._id).filter(Boolean);
+      const merged = Array.from(new Set([...dbPeriods, ...defaults]));
+      return merged;
+    } catch (e) {
+      return defaults;
+    }
   }
 
-  getTechWip(dealerId?: number, period?: string) {
+  async getTechWip(dealerId?: number, period?: string) {
+    const fromDb = await this.findReportFromDb('tech-wip', dealerId, period);
+    if (fromDb) return fromDb;
+
     const data = this.readJsonFile('tech-wip.json');
     if (!data) return { error: 'Tech WIP data not available' };
     let technicians = data.technicians || [];
@@ -90,7 +162,10 @@ export class ReportsService {
     };
   }
 
-  getTechnicianPerformance(dealerId?: number, period?: string) {
+  async getTechnicianPerformance(dealerId?: number, period?: string) {
+    const fromDb = await this.findReportFromDb('technician-performance', dealerId, period);
+    if (fromDb) return fromDb;
+
     const data = this.readJsonFile('technician-performance.json') || {};
     let rows = data?.dataTable?.rows || [];
     let chartTable1Rows = data?.chartTable1?.rows || [];
@@ -269,48 +344,250 @@ export class ReportsService {
     };
   }
 
-  getAdvisorReports(dealerId?: number, period?: string) {
-    const data = this.readJsonFile('advisor-reports.json');
-    if (!data) return { error: 'Advisor reports data not available' };
-
-    const invoiceData = this.readJsonFile('advisor-invoices.json');
-    let invoiceRows = invoiceData?.rows || [];
-    const parsedDealerId = dealerId ? Number(dealerId) : 783;
-
-    if (parsedDealerId === 785) {
-      invoiceRows = invoiceRows.filter((r: any) => r[0] && r[0].includes('Cranbourne'));
-    } else if (parsedDealerId === 794) {
-      invoiceRows = invoiceRows.filter((r: any) => r[0] && r[0].includes('Cheltenham'));
+  private extractPeriodLabel(raw?: string): string {
+    if (!raw) {
+      const now = new Date();
+      return now.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
     }
-
-    return {
-      ...data,
-      invoiceData: {
-        columns: invoiceData?.columns || [],
-        rows: invoiceRows,
-      },
-    };
+    const s = raw.replace(/^Current Report:\s*/i, '').trim();
+    const rangeMatch = s.match(/([A-Za-z]{3})\s+\d+,\s+(\d{4})$/);
+    if (rangeMatch) return `${rangeMatch[1]} ${rangeMatch[2]}`;
+    const shortMatch = s.match(/([A-Za-z]{3}\s+\d{4})/);
+    return shortMatch ? shortMatch[1] : s;
   }
 
-  getOpenRo(dealerId?: number, period?: string) {
-    const data = this.readJsonFile('open-ro.json');
-    if (!data) return { error: 'Open RO data not available' };
-
-    const parsedDealerId = dealerId ? Number(dealerId) : 783;
-    let dataTable = data.dataTable || [];
-    if (parsedDealerId === 785) {
-      dataTable = dataTable.filter((r: any) => r.dealer_id === 785 || (r.dealer && r.dealer.includes('Cranbourne')));
-    } else if (parsedDealerId === 794) {
-      dataTable = dataTable.filter((r: any) => r.dealer_id === 794 || (r.dealer && r.dealer.includes('Cheltenham')));
+  async getTarget(dealerId?: number, period?: string) {
+    const id = dealerId ? Number(dealerId) : 783;
+    const pLabel = this.extractPeriodLabel(period);
+    try {
+      const direct = await this.monthlyTargetModel
+        .findOne({ dealerId: id, period: pLabel })
+        .lean()
+        .exec();
+      if (direct) return direct;
+      if (id === 783) {
+        const subs = await this.monthlyTargetModel
+          .find({ dealerId: { $in: [785, 794] }, period: pLabel })
+          .lean()
+          .exec();
+        if (subs.length > 0) {
+          return {
+            dealerId: 783,
+            period: pLabel,
+            targetGrossProfitTotal: subs.reduce((s, r) => s + (r.targetGrossProfitTotal || 0), 0),
+            targetLabourGpTotal: subs.reduce((s, r) => s + (r.targetLabourGpTotal || 0), 0),
+          };
+        }
+      }
+    } catch (e) {
+      console.error('Error reading target:', e);
     }
-
-    return {
-      ...data,
-      dataTable,
-    };
+    return { dealerId: id, period: pLabel, targetGrossProfitTotal: 0, targetLabourGpTotal: 0 };
   }
 
-  getOpenWty(dealerId?: number, period?: string) {
+  async saveTarget(body: any) {
+    const dealerId = Number(body?.dealerId || 783);
+    const period = this.extractPeriodLabel(body?.period);
+    const targetGrossProfitTotal = Number(body?.targetGrossProfitTotal || 0);
+    const targetLabourGpTotal = Number(body?.targetLabourGpTotal || 0);
+    const doc = await this.monthlyTargetModel
+      .findOneAndUpdate(
+        { dealerId, period },
+        { $set: { dealerId, period, targetGrossProfitTotal, targetLabourGpTotal } },
+        { upsert: true, new: true },
+      )
+      .lean()
+      .exec();
+    return { success: true, target: doc };
+  }
+
+  async saveOpenRoNote(roNo: string, body: any) {
+    const dealerId = Number(body?.dealerId || 783);
+    const cleanRo = String(roNo).trim();
+    const nowIso = new Date().toISOString();
+    const nowDisplay = new Date().toLocaleDateString('en-GB', {
+      day: '2-digit',
+      month: '2-digit',
+      year: '2-digit',
+    });
+    const update: Record<string, any> = {
+      dealerId,
+      roNo: cleanRo,
+      last_update: nowDisplay,
+      date_updated: nowIso,
+    };
+    if (body?.expected_close_date !== undefined) update.expected_close_date = String(body.expected_close_date);
+    if (body?.category !== undefined) update.category = String(body.category);
+    if (body?.wty_dept !== undefined) update.wty_dept = String(body.wty_dept);
+    if (body?.advisor_notes !== undefined) update.advisor_notes = String(body.advisor_notes);
+
+    const doc = await this.openRoNoteModel
+      .findOneAndUpdate({ dealerId, roNo: cleanRo }, { $set: update }, { upsert: true, new: true })
+      .lean()
+      .exec();
+    return { success: true, note: doc };
+  }
+
+  async getAdvisorReports(dealerId?: number, period?: string) {
+    const fromDb = await this.findReportFromDb('advisor-reports', dealerId, period);
+    let payload: any;
+    if (fromDb) {
+      payload = fromDb;
+    } else {
+      const data = this.readJsonFile('advisor-reports.json');
+      if (!data) return { error: 'Advisor reports data not available' };
+
+      const invoiceData = this.readJsonFile('advisor-invoices.json');
+      let invoiceRows = invoiceData?.rows || [];
+      const parsedDealerId = dealerId ? Number(dealerId) : 783;
+
+      if (parsedDealerId === 785) {
+        invoiceRows = invoiceRows.filter((r: any) => r[0] && r[0].includes('Cranbourne'));
+      } else if (parsedDealerId === 794) {
+        invoiceRows = invoiceRows.filter((r: any) => r[0] && r[0].includes('Cheltenham'));
+      }
+
+      payload = {
+        ...data,
+        invoiceData: {
+          columns: invoiceData?.columns || [],
+          rows: invoiceRows,
+        },
+      };
+    }
+
+    // Overlay saved Monthly Targets if configured
+    const pLabel = this.extractPeriodLabel(period || payload.period);
+    const target = await this.getTarget(dealerId, pLabel);
+    const tGp = Number(target?.targetGrossProfitTotal || 0);
+    const tLab = Number(target?.targetLabourGpTotal || 0);
+
+    if ((tGp > 0 || tLab > 0) && payload.summary) {
+      const summary = { ...payload.summary };
+      const daysTraded = Math.max(1, Number(summary.daysTraded || 1));
+      const totalWorkDays = Math.max(daysTraded, Number(summary.totalWorkDays || 22));
+      const remDays = Math.max(1, totalWorkDays - daysTraded);
+
+      if (tGp > 0) {
+        const dailyTarget = tGp / totalWorkDays;
+        summary.targetGrossProfitTotal = Number(tGp.toFixed(2));
+        summary.mtdPercentOfTarget = Number(((Number(summary.mtdGrossProfitTotal || 0) / tGp) * 100).toFixed(1));
+        summary.svcDailyGrossTarget = Number(dailyTarget.toFixed(2));
+        summary.requiredDailyGpToTarget = Number(((tGp - Number(summary.mtdGrossProfitTotal || 0)) / remDays).toFixed(2));
+
+        let mtdTgt = 0;
+        payload = {
+          ...payload,
+          dailyRecords: (payload.dailyRecords || []).map((r: any) => {
+            if (r.isHoliday || r.dailyActual === '-') return r;
+            mtdTgt += dailyTarget;
+            const dAct = parseFloat(String(r.dailyActual).replace(/,/g, '')) || 0;
+            const mAct = parseFloat(String(r.mtdActual).replace(/,/g, '')) || 0;
+            return {
+              ...r,
+              actVsDailyTarget: (dAct - dailyTarget).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+              mtdTarget: mtdTgt.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+              actVsMthTarget: (mAct - mtdTgt).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+            };
+          }),
+        };
+      }
+
+      if (tLab > 0 && payload.dailyLabourSummary) {
+        const lSum = { ...payload.dailyLabourSummary };
+        const dailyLabTgt = tLab / totalWorkDays;
+        lSum.targetLabourGpTotal = Number(tLab.toFixed(2));
+        lSum.mtdPercentOfTarget = Number(((Number(lSum.mtdLabourGpTotal || 0) / tLab) * 100).toFixed(1));
+        lSum.labourDailyGrossTarget = Number(dailyLabTgt.toFixed(2));
+        lSum.requiredDailyLabourGpToTarget = Number(((tLab - Number(lSum.mtdLabourGpTotal || 0)) / remDays).toFixed(2));
+
+        let mtdLabTgt = 0;
+        payload = {
+          ...payload,
+          dailyLabourSummary: lSum,
+          dailyLabourRecords: (payload.dailyLabourRecords || []).map((r: any) => {
+            mtdLabTgt += dailyLabTgt;
+            const dAct = Number(r.dailyActual || 0);
+            const mAct = Number(r.mtdActual || 0);
+            return {
+              ...r,
+              actVsDailyTarget: Number((dAct - dailyLabTgt).toFixed(2)),
+              mtdTarget: Number(mtdLabTgt.toFixed(2)),
+              actVsMthTarget: Number((mAct - mtdLabTgt).toFixed(2)),
+            };
+          }),
+        };
+      }
+
+      payload = { ...payload, summary, resolvedPeriod: pLabel };
+    } else {
+      payload = { ...payload, resolvedPeriod: pLabel };
+    }
+
+    return payload;
+  }
+
+  async getOpenRo(dealerId?: number, period?: string) {
+    const parsedDealerId = dealerId ? Number(dealerId) : 783;
+    const fromDb = await this.findReportFromDb('open-ro', dealerId, period);
+    let payload: any;
+    if (fromDb) {
+      payload = fromDb;
+    } else {
+      const data = this.readJsonFile('open-ro.json');
+      if (!data) return { error: 'Open RO data not available' };
+
+      let dataTable = data.dataTable || [];
+      if (parsedDealerId === 785) {
+        dataTable = dataTable.filter((r: any) => r.dealer_id === 785 || (r.dealer && r.dealer.includes('Cranbourne')));
+      } else if (parsedDealerId === 794) {
+        dataTable = dataTable.filter((r: any) => r.dealer_id === 794 || (r.dealer && r.dealer.includes('Cheltenham')));
+      }
+
+      payload = {
+        ...data,
+        dataTable,
+      };
+    }
+
+    try {
+      const noteQuery = parsedDealerId === 783 ? {} : { dealerId: { $in: [parsedDealerId, 783] } };
+      const notes = await this.openRoNoteModel.find(noteQuery).lean().exec();
+      if (notes && notes.length > 0 && Array.isArray(payload.dataTable)) {
+        const noteByKey = new Map<string, any>();
+        const noteByRo = new Map<string, any>();
+        for (const n of notes) {
+          noteByKey.set(`${n.dealerId}:${n.roNo}`, n);
+          noteByRo.set(String(n.roNo), n);
+        }
+        payload = {
+          ...payload,
+          dataTable: payload.dataTable.map((row: any) => {
+            const match = noteByKey.get(`${row.dealer_id}:${row.ro_no}`) || noteByRo.get(String(row.ro_no));
+            if (!match) return row;
+            return {
+              ...row,
+              expected_close_date: match.expected_close_date ?? row.expected_close_date,
+              category: match.category ?? row.category,
+              wty_dept: match.wty_dept ?? row.wty_dept,
+              advisor_notes: match.advisor_notes ?? row.advisor_notes,
+              last_update: match.last_update ?? row.last_update,
+              date_updated: match.date_updated ?? row.date_updated,
+            };
+          }),
+        };
+      }
+    } catch (e) {
+      console.error('Error merging open_ro_notes:', e);
+    }
+
+    return payload;
+  }
+
+  async getOpenWty(dealerId?: number, period?: string) {
+    const fromDb = await this.findReportFromDb('open-wty', dealerId, period);
+    if (fromDb) return fromDb;
+
     const data = this.readJsonFile('open-wty.json');
     if (!data) return { error: 'Open Warranty data not available' };
 
@@ -443,7 +720,10 @@ export class ReportsService {
     return data;
   }
 
-  getDeptLabour(dealerId?: number, period?: string) {
+  async getDeptLabour(dealerId?: number, period?: string) {
+    const fromDb = await this.findReportFromDb('dept-labour', dealerId, period);
+    if (fromDb) return fromDb;
+
     if (dealerId === 785) {
       // Cranbourne Hyundai & Chery
       return {
@@ -756,7 +1036,10 @@ export class ReportsService {
     };
   }
 
-  getNonProd(dealerId?: number, period?: string) {
+  async getNonProd(dealerId?: number, period?: string) {
+    const fromDb = await this.findReportFromDb('non-prod', dealerId, period);
+    if (fromDb) return fromDb;
+
     const allTableHours = [
       { location: 'Booran Cheltenham', cleaning: 38.74, training: 0.92, roadTest: 7.10, office: 0.97, ss: 0.00, total: 47.73 },
       { location: 'Cranbourne Hyundai & Chery', cleaning: 13.57, training: 16.77, roadTest: 2.17, office: 1.30, ss: 1.17, total: 34.98 },
@@ -1112,13 +1395,32 @@ export class ReportsService {
     return base;
   }
 
-  syncFromSource(params?: any) {
+  async syncFromSource(params?: any) {
+    try {
+      const latest = await this.syncLogModel.findOne().sort({ syncedAt: -1 }).lean().exec();
+      if (latest) {
+        return {
+          success: true,
+          source: latest.source,
+          period: latest.period,
+          stores: latest.stores,
+          lastSync: latest.syncedAt,
+          status: latest.status || 'Synchronized',
+          recordsUpdated: latest.rawRecordsFetched || latest.reportDocsUpserted || 0,
+          reportDocsUpserted: latest.reportDocsUpserted,
+          details: latest.details,
+          message: `Synced ${latest.rawRecordsFetched} ERA Power records across stores ${(latest.stores || []).join(', ')} (${latest.period}).`,
+        };
+      }
+    } catch (e) {
+      console.error('Error reading sync_logs:', e);
+    }
     return {
       success: true,
       lastSync: new Date().toISOString(),
       status: 'Synchronized',
-      recordsUpdated: 53,
-      message: 'All reports successfully synced and validated.',
+      recordsUpdated: 0,
+      message: 'No ERA Power sync logs found yet. Run `python era_sync.py` to populate MongoDB.',
     };
   }
 }

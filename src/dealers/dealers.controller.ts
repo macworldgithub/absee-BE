@@ -7,12 +7,12 @@ export class DealersController {
   constructor(private readonly dealersService: DealersService) {}
 
   @Get()
-  getDealers(): Dealer[] {
+  getDealers(): Promise<Dealer[]> {
     return this.dealersService.findAll();
   }
 
   @Get(':id')
-  getDealerById(@Param('id', ParseIntPipe) id: number): Dealer | undefined {
+  getDealerById(@Param('id', ParseIntPipe) id: number): Promise<Dealer | undefined> {
     return this.dealersService.findById(id);
   }
 }

@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Query, Body } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Param, Query, Body } from '@nestjs/common';
 import { ReportsService } from './reports.service';
 
 @Controller('reports')
@@ -116,6 +116,25 @@ export class ReportsController {
   ) {
     const id = dealerId ? parseInt(dealerId, 10) : undefined;
     return this.reportsService.getPartsInventory(id, period);
+  }
+
+  @Patch('open-ro/:roNo')
+  saveOpenRoNote(@Param('roNo') roNo: string, @Body() body: any) {
+    return this.reportsService.saveOpenRoNote(roNo, body);
+  }
+
+  @Get('targets')
+  getTarget(
+    @Query('dealerId') dealerId?: string,
+    @Query('period') period?: string,
+  ) {
+    const id = dealerId ? parseInt(dealerId, 10) : 783;
+    return this.reportsService.getTarget(id, period);
+  }
+
+  @Post('targets')
+  saveTarget(@Body() body: any) {
+    return this.reportsService.saveTarget(body);
   }
 
   @Post('sync')
