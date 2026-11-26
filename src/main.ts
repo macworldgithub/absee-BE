@@ -5,8 +5,9 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
   // Enable CORS for Next.js frontend
+  const rawCors = (process.env.CORS_ORIGINS || '').trim();
   app.enableCors({
-    origin: '*',
+    origin: !rawCors || rawCors === '*' ? true : rawCors.split(',').map((s) => s.trim()).filter(Boolean),
     methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
     credentials: true,
   });
