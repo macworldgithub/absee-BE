@@ -315,7 +315,7 @@ export class ReportsService {
             }
             const mergedRows = Array.from(techMap.values()).map((t) => {
               const labGpPct = t.labSales > 0 ? (t.labGp / t.labSales) * 100 : 0;
-              const prod = t.attend > 0 ? ((t.clock + t.unapp) / t.attend) * 100 : 0;
+              const prod = t.avail > 0 ? (t.clock / t.avail) * 100 : 0;
               const eff = t.clock > 0 ? (t.sold / t.clock) * 100 : 0;
               const chargeEff = t.avail > 0 ? (t.sold / t.avail) * 100 : 0;
               return {
@@ -593,7 +593,7 @@ export class ReportsService {
       labourSales: Number(s.labourSales.toFixed(2)),
       labourGP: Number(s.labourGP.toFixed(2)),
       labGPPercent: s.labourSales > 0 ? Number(((s.labourGP / s.labourSales) * 100).toFixed(2)) : 0,
-      productivity: s.attendHrs > 0 ? Number((((s.clockHrs + s.unappHrs) / s.attendHrs) * 100).toFixed(2)) : 0,
+      productivity: s.availHrs > 0 ? Number(((s.clockHrs / s.availHrs) * 100).toFixed(2)) : 0,
       efficiency: s.clockHrs > 0 ? Number(((s.soldHrs / s.clockHrs) * 100).toFixed(2)) : 0,
       chargeEff: s.availHrs > 0 ? Number(((s.soldHrs / s.availHrs) * 100).toFixed(2)) : 0,
     });
@@ -1228,16 +1228,26 @@ export class ReportsService {
     };
 
     if ((make || category) && openRows.length > 0) {
-      const statusOrder = ['Sub Time Expired', 'In Progress', 'No Tech Clocking', 'Sub Due NOW'];
+      const statusOrder = ['Sub Time Expired', 'No Tech Clocking', 'Sub Due NOW', 'In Progress'];
       const colors: Record<string, string> = {
         'Sub Time Expired': '#3366cc',
-        'In Progress': '#109618',
         'No Tech Clocking': '#dc3912',
         'Sub Due NOW': '#ff9900',
+        'In Progress': '#109618',
       };
       const emptyB = () => ({ current: 0, age31_60: 0, age61_90: 0, age91_120: 0, over120: 0, total: 0 });
       const roSt: Record<string, any> = Object.fromEntries(statusOrder.map((st) => [st, { status: st, ...emptyB() }]));
       const costSt: Record<string, any> = Object.fromEntries(statusOrder.map((st) => [st, { status: st, ...emptyB() }]));
+      const deptSt: Record<string, { status: string; yes: number; no: number; total: number }> = Object.fromEntries(
+        statusOrder.map((st) => [st, { status: st, yes: 0, no: 0, total: 0 }]),
+      );
+      const detailRows: any[] = [];
+      const maxIso = openRows
+        .map((r) => this.toIsoDate(r.last_clock_date) || this.toIsoDate(r.ro_date))
+        .filter(Boolean)
+        .sort()
+        .pop();
+      const refDateObj = maxIso ? new Date(`${maxIso}T00:00:00Z`) : new Date();
       const bucketKey = (ageCat?: string) => {
         if (ageCat === '31-60') return 'age31_60';
         if (ageCat === '61-90') return 'age61_90';
@@ -1250,34 +1260,47 @@ export class ReportsService {
         const wCost = this.parseNum(r.open_w_cost);
         const cCost = this.parseNum(r.open_c_cost);
         const iCost = this.parseNum(r.open_i_cost);
+        const wHrs = this.parseNum(r.open_w_hrs);
         const rowCat = String(r.category || '').toLowerCase();
+        const isWtyRow =
+          rowCat === 'warranty' || r.wty_dept === 'YES' || wCost > 0 || wHrs > 0 || r.w_inv_status === 'IN PROGRESS';
         if (category) {
           if (rowCat !== category) continue;
-        } else if (!(wCost > 0 || rowCat === 'warranty')) {
+        } else if (!isWtyRow) {
           continue;
         }
         if (make && String(r.make || '').toLowerCase() !== make) continue;
 
-        const hasClock = Boolean(String(r.last_clock_date || '').trim());
-        const ageDays = Number(r.age || 0);
-        const st = !hasClock
-          ? 'No Tech Clocking'
-          : ageDays > 30
-            ? 'Sub Time Expired'
-            : ageDays >= 21
-              ? 'Sub Due NOW'
-              : 'In Progress';
+        const lastClkIso = this.toIsoDate(r.last_clock_date);
+        let st = 'No Tech Clocking';
+        let dueDays = 14;
+        if (lastClkIso) {
+          const clkDate = new Date(`${lastClkIso}T00:00:00Z`);
+          dueDays = 14 - Math.round((refDateObj.getTime() - clkDate.getTime()) / 86400000);
+          st = dueDays < 0 ? 'Sub Time Expired' : dueDays <= 3 ? 'Sub Due NOW' : 'In Progress';
+        }
         const bk = bucketKey(r.age_cat);
         const amt = wCost > 0 ? wCost : (category && category !== 'warranty' ? cCost + iCost : 0);
         roSt[st][bk] += 1;
         roSt[st].total += 1;
         costSt[st][bk] += amt;
         costSt[st].total += amt;
+        const isWtyDept = String(r.wty_dept || '').toUpperCase() === 'YES';
+        deptSt[st][isWtyDept ? 'yes' : 'no'] += 1;
+        deptSt[st].total += 1;
+
+        detailRows.push({
+          ...r,
+          location: r.dealer || '',
+          wty_claim_status: st,
+          claim_sub_due_days: dueDays,
+        });
       }
 
       const bKeys = ['current', 'age31_60', 'age61_90', 'age91_120', 'over120'] as const;
       const totCounts: any = { status: 'Grand Total', ...emptyB() };
       const totCosts: any = { status: 'Grand Total', ...emptyB() };
+      const totDept = { status: 'Grand Total', yes: 0, no: 0, total: 0 };
       for (const st of statusOrder) {
         for (const bk of bKeys) {
           totCounts[bk] += roSt[st][bk];
@@ -1287,6 +1310,9 @@ export class ReportsService {
         totCounts.total += roSt[st].total;
         totCosts.total += costSt[st].total;
         costSt[st].total = Number(costSt[st].total.toFixed(2));
+        totDept.yes += deptSt[st].yes;
+        totDept.no += deptSt[st].no;
+        totDept.total += deptSt[st].total;
       }
       for (const bk of bKeys) totCosts[bk] = Number(totCosts[bk].toFixed(2));
       totCosts.total = Number(totCosts.total.toFixed(2));
@@ -1302,6 +1328,7 @@ export class ReportsService {
       return {
         ...base,
         filterOptions,
+        lastUpdated: base._syncedAt || null,
         roTotalsByClaimStatus: {
           rows: statusOrder.map((st) => roSt[st]),
           grandTotal: totCounts,
@@ -1327,10 +1354,15 @@ export class ReportsService {
               color: colors[st],
             })),
         },
+        roTotalsByWtyDeptFlag: {
+          rows: statusOrder.map((st) => deptSt[st]),
+          grandTotal: totDept,
+        },
+        dataTable: detailRows,
       };
     }
 
-    if (fromDb) return { ...fromDb, filterOptions };
+    if (fromDb) return { ...fromDb, filterOptions, lastUpdated: fromDb._syncedAt || null };
 
     const data = this.readJsonFile('open-wty.json');
     if (!data) return { error: 'Open Warranty data not available' };

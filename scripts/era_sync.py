@@ -1427,8 +1427,34 @@ def get_prev_period_label(end_dt: date) -> str:
     return prev_last.strftime("%b %Y")
 
 
+def _load_static_wip_baseline(period_label: str):
+    """Load baseline closing WIP hours per (dealerId, techNo) from static tech-wip.json if period matches."""
+    candidates = [
+        ROOT_DIR / "src" / "data" / "tech-wip.json",
+        ROOT_DIR.parent / "src" / "data" / "tech-wip.json",
+        ROOT_DIR / "absee-BE" / "src" / "data" / "tech-wip.json",
+    ]
+    path = next((p for p in candidates if p.exists()), None)
+    baseline = {}
+    if not path:
+        return baseline
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if str(data.get("period") or "").strip().lower() != period_label.strip().lower():
+            return baseline
+        for t in data.get("technicians", []):
+            loc = str(t.get("location") or "")
+            did = 785 if "Cranbourne" in loc else 794
+            tno = str(t.get("techNo") or "").strip()
+            if tno:
+                baseline[(did, tno)] = float(t.get("closeWipHours", 0.0))
+    except Exception:
+        pass
+    return baseline
+
+
 def load_prev_wip_map(prev_period: str):
-    """Fetch previous period's closing WIP hours per (dealerId, techNo) from MongoDB."""
+    """Fetch previous period's closing WIP hours per (dealerId, techNo) from MongoDB, falling back to static baseline if incomplete."""
     out = {}
     try:
         mongo_uri = load_env_mongo_uri()
@@ -1439,6 +1465,20 @@ def load_prev_wip_map(prev_period: str):
         client.close()
     except Exception:
         pass
+
+    baseline = _load_static_wip_baseline(prev_period)
+    if baseline:
+        by_dealer_base = defaultdict(float)
+        by_dealer_db = defaultdict(float)
+        for (did, _), val in baseline.items():
+            by_dealer_base[did] += val
+        for (did, _), val in out.items():
+            by_dealer_db[did] += val
+        for did, base_sum in by_dealer_base.items():
+            if by_dealer_db.get(did, 0.0) < 0.5 * base_sum:
+                for (b_did, tno), b_val in baseline.items():
+                    if b_did == did:
+                        out[(b_did, tno)] = max(out.get((b_did, tno), 0.0), b_val)
     return out
 
 
@@ -1572,7 +1612,7 @@ def build_tech_wip(stores_data, period_label, prev_wip_map=None, tech_classes=No
                 }
             return by_tech[tno]
 
-        # Seed with MTD RO Time for unapplied hours & fallback WIP on non-reviewed Open ROs
+        # Seed with MTD RO Time for fallback WIP on non-reviewed Open ROs
         for rt in s["ro_time"]:
             tno = rt["tech_no"]
             rec = _ensure_tech(tno)
@@ -1580,9 +1620,6 @@ def build_tech_wip(stores_data, period_label, prev_wip_map=None, tech_classes=No
             if rt["ro"] in open_ro_set and not has_rev_tech_hrs:
                 rec["closeWipHours"] += rt["clock_hrs"]
                 rec["closeWipDollars"] += rt["cost"]
-            if rt["sold_hrs"] == 0 and rt["clock_hrs"] > 0:
-                rec["unappHours"] += rt["clock_hrs"]
-                rec["unappDollars"] += rt["cost"]
 
         # Add full multi-month Open RO WIP hours from RO Review cache
         for ro_no in open_ro_set:
@@ -1617,7 +1654,7 @@ def build_tech_wip(stores_data, period_label, prev_wip_map=None, tech_classes=No
             "unappDollars": round(sum(t["unappDollars"] for t in loc_techs), 2),
         })
 
-    tech_rows.sort(key=lambda x: x["techNo"])
+    tech_rows.sort(key=lambda x: (int(x["techNo"]) if str(x["techNo"]).isdigit() else 999999, str(x["techNo"])))
     chart_data = [
         {"techName": t["techName"], "closeWipDollars": t["closeWipDollars"], "closeWipHours": t["closeWipHours"]}
         for t in tech_rows
@@ -1719,17 +1756,13 @@ def _compute_tech_perf_slice(stores_data, wip_change_map, tech_classes, slice_da
         for tno, agg in sorted(tech_agg.items(), key=lambda x: x[0]):
             av = s["tech_avail"].get(tno, {})
             alloc_pct = av.get("allocation", 100.0)
-            base_weekly = av.get("weekly_hrs", 0.0)
-            if date_filter is not None:
-                avail_hrs = round((base_weekly / 5.0) * (alloc_pct / 100.0), 2)
-            else:
-                avail_hrs = round(base_weekly * weeks_factor * (alloc_pct / 100.0), 2)
             clock_hrs = round(agg["clock"], 2)
             sold_hrs = round(agg["sold"], 2)
             non_prod = round(np_by_tech.get(tno, 0.0), 2)
-            attend_hrs = round(clock_hrs + non_prod, 2) if clock_hrs > 0 else avail_hrs
-            unapp_hrs = round(max(0.0, avail_hrs - clock_hrs - non_prod), 2) if avail_hrs > 0 else 0.0
             wip_chg = round(wip_change_map.get((loc, tno), 0.0), 2) if date_filter is None else 0.0
+            attend_hrs = round(clock_hrs + non_prod + wip_chg, 2) if (clock_hrs > 0 or non_prod > 0) else 0.0
+            avail_hrs = round(attend_hrs - wip_chg, 2) if (clock_hrs > 0 or non_prod > 0) else 0.0
+            unapp_hrs = round(avail_hrs - clock_hrs - non_prod, 2) if (clock_hrs > 0 or non_prod > 0) else 0.0
             lab_sales = round(sum(agg["sold_by_cwi"][c] * cat_rates[c] for c in ("C", "I", "W")), 2)
             lab_cost = round(agg["cost"], 2)
             lab_gp = round(lab_sales - lab_cost, 2) if lab_cost > 0 else round(lab_sales * gp_ratio, 2)
@@ -2224,7 +2257,7 @@ def build_open_ro(stores_data, period_label, ref_date: date):
                 "c_inv_status": "IN PROGRESS" if c_hrs > 0 or not is_wty else "N/A",
                 "i_inv_status": "IN PROGRESS" if i_hrs > 0 else "N/A",
                 "w_inv_status": "IN PROGRESS" if is_wty else "N/A",
-                "wty_dept": "YES" if is_wty else "NO",
+                "wty_dept": "YES" if ("WTY" in (o["department"] or "").upper() or "WARRANTY" in (o["department"] or "").upper() or o["dept_code"] == "W") else "NO",
                 "customer_name": o["customer_name"],
                 "make": o["make"],
                 "carline": o["carline"],
@@ -2285,41 +2318,90 @@ def build_open_ro(stores_data, period_label, ref_date: date):
     }
 
 
-def build_open_wty(stores_data, open_ro_payload, period_label):
+def build_open_wty(stores_data, open_ro_payload, period_label, ref_date: date = None):
     dealership = stores_data[0]["location"] if len(stores_data) == 1 else GROUP_DEALER_NAME
+    ref_dt = ref_date or date.today()
     buckets = ("current", "age31_60", "age61_90", "age91_120", "over120")
     statuses = [
         ("Sub Time Expired", "#3366cc"),
-        ("In Progress", "#109618"),
         ("No Tech Clocking", "#dc3912"),
         ("Sub Due NOW", "#ff9900"),
+        ("In Progress", "#109618"),
     ]
     cnt_map = {st: {b: 0 for b in buckets} for st, _ in statuses}
     amt_map = {st: {b: 0.0 for b in buckets} for st, _ in statuses}
+    wty_dept_map = {st: {"yes": 0, "no": 0} for st, _ in statuses}
+    detail_rows = []
 
     for row in open_ro_payload["dataTable"]:
         w_cost = parse_float(row.get("open_w_cost"))
         w_hrs = parse_float(row.get("open_w_hrs"))
-        is_wty = row.get("wty_dept") == "YES" or w_cost > 0 or w_hrs > 0
+        is_wty = (
+            row.get("category") == "Warranty"
+            or row.get("wty_dept") == "YES"
+            or w_cost > 0
+            or w_hrs > 0
+            or row.get("w_inv_status") == "IN PROGRESS"
+        )
         if not is_wty:
             continue
-        age = row.get("age", 0)
+        age = int(row.get("age", 0) or 0)
         b_key, _ = _age_bucket(age)
-        if w_hrs == 0:
+        last_clk_dt = parse_era_date(row.get("last_clock_date"))
+        if not last_clk_dt:
             st = "No Tech Clocking"
-        elif age > 30:
-            st = "Sub Time Expired"
-        elif age >= 21:
-            st = "Sub Due NOW"
+            due_days = 14
         else:
-            st = "In Progress"
+            due_days = 14 - (ref_dt - last_clk_dt).days
+            if due_days < 0:
+                st = "Sub Time Expired"
+            elif due_days <= 3:
+                st = "Sub Due NOW"
+            else:
+                st = "In Progress"
+
         cnt_map[st][b_key] += 1
         amt_map[st][b_key] += w_cost
+        flag_key = "yes" if row.get("wty_dept") == "YES" else "no"
+        wty_dept_map[st][flag_key] += 1
+
+        detail_rows.append({
+            "location": row.get("dealer", ""),
+            "dealer_id": row.get("dealer_id"),
+            "wty_claim_status": st,
+            "claim_sub_due_days": due_days,
+            "ro_no": row.get("ro_no", ""),
+            "department": row.get("department", ""),
+            "category": row.get("category", ""),
+            "age": age,
+            "age_cat": row.get("age_cat", "CURRENT"),
+            "last_update": row.get("last_update", ""),
+            "expected_close_date": row.get("expected_close_date", ""),
+            "c_inv_status": row.get("c_inv_status", ""),
+            "i_inv_status": row.get("i_inv_status", ""),
+            "w_inv_status": row.get("w_inv_status", ""),
+            "wty_dept": row.get("wty_dept", "NO"),
+            "advisor": row.get("advisor", ""),
+            "part_bo": row.get("part_bo", "NO"),
+            "ro_date": row.get("ro_date", ""),
+            "promised_date": row.get("promised_date", ""),
+            "last_clock_date": row.get("last_clock_date", ""),
+            "customer_name": row.get("customer_name", ""),
+            "make": row.get("make", ""),
+            "carline": row.get("carline", ""),
+            "rego": row.get("rego", ""),
+            "stock_no": row.get("stock_no", ""),
+            "open_c_cost": row.get("open_c_cost", "0.00"),
+            "open_w_cost": row.get("open_w_cost", "0.00"),
+            "open_i_cost": row.get("open_i_cost", "0.00"),
+            "open_ro_amt_num": row.get("open_ro_amt_num", 0.0),
+        })
 
     ro_rows = []
     cost_rows = []
     ro_pie = []
     cost_pie = []
+    dept_rows = []
 
     tot_cnt = sum(sum(cnt_map[st].values()) for st, _ in statuses)
     tot_amt = sum(sum(amt_map[st].values()) for st, _ in statuses)
@@ -2327,6 +2409,9 @@ def build_open_wty(stores_data, open_ro_payload, period_label):
     for st, color in statuses:
         c_row = {"status": st, **cnt_map[st], "total": sum(cnt_map[st].values())}
         a_row = {"status": st, **{b: round(amt_map[st][b], 2) for b in buckets}, "total": round(sum(amt_map[st].values()), 2)}
+        d_yes = wty_dept_map[st]["yes"]
+        d_no = wty_dept_map[st]["no"]
+        dept_rows.append({"status": st, "yes": d_yes, "no": d_no, "total": d_yes + d_no})
         ro_rows.append(c_row)
         cost_rows.append(a_row)
         ro_pie.append({"name": st, "pct": round(c_row["total"] / max(1, tot_cnt) * 100, 1), "count": c_row["total"], "color": color})
@@ -2335,6 +2420,12 @@ def build_open_wty(stores_data, open_ro_payload, period_label):
     ro_gt = {"status": "Grand Total", **{b: sum(r[b] for r in ro_rows) for b in buckets}, "total": tot_cnt}
     ro_pct = {**{b: f"{ro_gt[b]/max(1, tot_cnt)*100:.1f}%" for b in buckets}, "total": "100.0%"}
     cost_gt = {"status": "Grand Total", **{b: round(sum(r[b] for r in cost_rows), 2) for b in buckets}, "total": round(tot_amt, 2)}
+    dept_gt = {
+        "status": "Grand Total",
+        "yes": sum(r["yes"] for r in dept_rows),
+        "no": sum(r["no"] for r in dept_rows),
+        "total": sum(r["total"] for r in dept_rows),
+    }
 
     return {
         "report": "Open Warranty Analysis",
@@ -2342,6 +2433,8 @@ def build_open_wty(stores_data, open_ro_payload, period_label):
         "dealership": dealership,
         "roTotalsByClaimStatus": {"rows": ro_rows, "grandTotal": ro_gt, "percentages": ro_pct, "pieChart": ro_pie},
         "wtyCostByClaimStatus": {"rows": cost_rows, "grandTotal": cost_gt, "pieChart": cost_pie},
+        "roTotalsByWtyDeptFlag": {"rows": dept_rows, "grandTotal": dept_gt},
+        "dataTable": detail_rows,
     }
 
 
@@ -3057,7 +3150,7 @@ def build_all_scopes(store_codes, start_dt: date, end_dt: date, out_dir: Path, n
         )
         dept_labour = build_dept_labour(stores_list, period_label, tech_perf)
         open_ro = build_open_ro(stores_list, period_label, end_dt)
-        open_wty = build_open_wty(stores_list, open_ro, period_label)
+        open_wty = build_open_wty(stores_list, open_ro, period_label, ref_date=end_dt)
         advisor_reports = build_advisor_reports(stores_list, activity_map, start_dt, end_dt, period_label)
 
         for rtype, payload in (
