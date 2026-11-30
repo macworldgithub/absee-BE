@@ -13,6 +13,10 @@ import {
   MonthlyTarget,
   MonthlyTargetDocument,
 } from './schemas/report.schema';
+import {
+  DealerSettings,
+  DealerSettingsDocument,
+} from '../settings/schemas/dealer-settings.schema';
 
 @Injectable()
 export class ReportsService {
@@ -25,6 +29,8 @@ export class ReportsService {
     private readonly openRoNoteModel: Model<OpenRoNoteDocument>,
     @InjectModel(MonthlyTarget.name)
     private readonly monthlyTargetModel: Model<MonthlyTargetDocument>,
+    @InjectModel(DealerSettings.name)
+    private readonly dealerSettingsModel: Model<DealerSettingsDocument>,
   ) {}
 
   private async findReportFromDb(
@@ -362,6 +368,19 @@ export class ReportsService {
       }
     }
 
+    // Load technician overrides from DealerSettings (classification, allocation, inactive status)
+    const techSettingsMap = new Map<string, { classification?: string; allocation?: number; status?: string }>();
+    try {
+      const tsId = targetDealerId === 783 ? { dealerId: { $in: [783, 785, 794] } } : { dealerId: targetDealerId };
+      const tsDocs = await this.dealerSettingsModel.find(tsId).lean().exec();
+      for (const sd of tsDocs) {
+        for (const t of sd?.service?.technicians || []) {
+          const key = String(t.techNo || '').trim().replace(/^0+(?=\d)/, '');
+          if (key) techSettingsMap.set(key, { classification: t.classification, allocation: t.allocation, status: t.status });
+        }
+      }
+    } catch { /* fall back to report data */ }
+
     if (!payload) {
       const fromDb = await this.findReportFromDb('technician-performance', dealerId, period);
       if (fromDb) {
@@ -505,6 +524,29 @@ export class ReportsService {
       }
     }
 
+    // Apply settings overrides: classification, allocation from DealerSettings
+    if (techSettingsMap.size > 0 && payload?.dataTable?.rows) {
+      payload = {
+        ...payload,
+        dataTable: {
+          ...payload.dataTable,
+          rows: payload.dataTable.rows.map((r: any) => {
+            const techNo = String(r?.c?.[0]?.v ?? '').trim().replace(/^0+(?=\d)/, '');
+            const override = techSettingsMap.get(techNo);
+            if (!override) return r;
+            const newCls = override.classification ?? r?.c?.[3]?.v;
+            const newAlloc = override.allocation != null
+              ? { v: override.allocation / 100, f: `${override.allocation}%` }
+              : r?.c?.[4];
+            const updated = [...(r.c || [])];
+            updated[3] = { ...(updated[3] || {}), v: newCls };
+            updated[4] = newAlloc;
+            return { ...r, c: updated, _inactive: override.status === 'Inactive' };
+          }),
+        },
+      };
+    }
+
     const useLastDay = filters?.lastDay === 'true' && payload?.lastDay;
     if (useLastDay) {
       payload = {
@@ -527,6 +569,7 @@ export class ReportsService {
     const keptIndices: number[] = [];
     const rows = baseRows.filter((r: any, idx: number) => {
       if (excludeInactive) {
+        if (r?._inactive) return false;
         const attend = this.parseNum(r?.c?.[5]?.v);
         const sold = this.parseNum(r?.c?.[8]?.v);
         const clock = this.parseNum(r?.c?.[9]?.v);
@@ -752,6 +795,42 @@ export class ReportsService {
       };
     }
 
+    // --- Load DealerSettings once; wire CSI targets, journaled income, public holidays ---
+    const pLabel = this.extractPeriodLabel(period || payload.period);
+    const yearStr = pLabel.split(' ')[1] || String(new Date().getFullYear());
+    const monthStr = pLabel.split(' ')[0] || '';
+    let settingsService: Record<string, any> = {};
+    try {
+      const dId = dealerId ? Number(dealerId) : 783;
+      const sQuery = dId === 783 ? { dealerId: { $in: [783, 785, 794] } } : { dealerId: dId };
+      // prefer the specific dealer's settings for a child, merge for group
+      const sDocs = await this.dealerSettingsModel.find(sQuery).lean().exec();
+      // For group dealer (783) merge; for child pick the matching doc
+      const sDoc = sDocs.find(d => d.dealerId === dId) || sDocs[0];
+      if (sDoc?.service) settingsService = sDoc.service as Record<string, any>;
+    } catch { /* use empty */ }
+
+    // 1. Advisor CSI targets for the current year
+    const advisorCsiYear: any[] = settingsService?.advisorCsiByYear?.[yearStr] || [];
+
+    // 2. Journaled income/deductions for the current year+month
+    const journaledByYear: Record<string, any> = settingsService?.journaledIncomeByYear?.[yearStr] || {};
+    const journaledIncome = {
+      unappliedTimeCharge: Number(journaledByYear?.unappliedTimeCharge?.[monthStr] || 0),
+      partsGrossTransfer: Number(journaledByYear?.partsGrossTransfer?.[monthStr] || 0),
+      otherIncomeDeductions: Number(journaledByYear?.otherIncomeDeductions?.[monthStr] || 0),
+    };
+    const journaledTotal = journaledIncome.unappliedTimeCharge + journaledIncome.partsGrossTransfer + journaledIncome.otherIncomeDeductions;
+
+    // 3. Public holidays — parse dd-mm-yyyy lines from settings
+    const publicHolidayDates = new Set<string>();
+    const phRaw: string = settingsService?.publicHolidays || '';
+    for (const line of phRaw.split('\n')) {
+      const t = line.trim();
+      const m = t.match(/^(\d{2})-(\d{2})-(\d{4})$/);
+      if (m) publicHolidayDates.add(`${m[3]}-${m[2]}-${m[1]}`); // convert to yyyy-mm-dd
+    }
+
     const rawInvRows: any[] = payload?.invoiceData?.rows || [];
     const rawDailyDates = (payload?.dailyRecords || []).map((r: any) => r.isoDate).filter(Boolean).sort();
     const filterOptions = {
@@ -894,7 +973,6 @@ export class ReportsService {
     }
 
     // Overlay saved Monthly Targets if configured
-    const pLabel = this.extractPeriodLabel(period || payload.period);
     const target = await this.getTarget(dealerId, pLabel);
     const tGp = Number(target?.targetGrossProfitTotal || 0);
     const tLab = Number(target?.targetLabourGpTotal || 0);
@@ -961,6 +1039,53 @@ export class ReportsService {
       payload = { ...payload, resolvedPeriod: pLabel, filterOptions };
     }
 
+    // --- Apply public holidays from settings: mark matching daily records as holiday ---
+    if (publicHolidayDates.size > 0 && Array.isArray(payload.dailyRecords)) {
+      const newlyMarked = payload.dailyRecords.filter(
+        (r: any) => r.isoDate && publicHolidayDates.has(r.isoDate) && !r.isHoliday,
+      ).length;
+      payload = {
+        ...payload,
+        dailyRecords: payload.dailyRecords.map((r: any) => {
+          if (!r.isoDate) return r;
+          const isHol = publicHolidayDates.has(r.isoDate);
+          return isHol ? { ...r, isHoliday: true, dailyActual: '-' } : r;
+        }),
+      };
+      // Recalculate daysTraded excluding the newly-marked holidays
+      if (payload.summary) {
+        const tradingRows = payload.dailyRecords.filter(
+          (r: any) => !r.isHoliday && r.dailyActual !== '-' && this.parseNum(r.dailyActual) > 0,
+        );
+        const s = { ...payload.summary };
+        s.daysTraded = tradingRows.length;
+        const totalWorkDays = Math.max(tradingRows.length, Number(s.totalWorkDays || 22) - newlyMarked);
+        s.totalWorkDays = totalWorkDays;
+        const avgGp = tradingRows.length > 0 ? Number((Number(s.mtdGrossProfitTotal || 0) / tradingRows.length).toFixed(2)) : 0;
+        s.mtdDailyAverageGp = avgGp;
+        s.projectedEomGrossProfit = Number((avgGp * totalWorkDays).toFixed(2));
+        s.daysTradedPercentOfTarget = Number(((tradingRows.length / totalWorkDays) * 100).toFixed(1));
+        payload = { ...payload, summary: s };
+      }
+    }
+
+    // --- Append advisor CSI targets from settings ---
+    if (advisorCsiYear.length > 0) {
+      payload = { ...payload, advisorCsiTargets: advisorCsiYear };
+    }
+
+    // --- Append journaled income from settings (adds to summary GP if non-zero) ---
+    if (journaledTotal !== 0 && payload.summary) {
+      const summary = { ...payload.summary };
+      const baseGp = Number(summary.mtdGrossProfitTotal || 0);
+      summary.journaledIncome = journaledIncome;
+      summary.journaledTotal = Number(journaledTotal.toFixed(2));
+      summary.adjustedGrossProfitTotal = Number((baseGp + journaledTotal).toFixed(2));
+      payload = { ...payload, summary };
+    } else if (payload.summary) {
+      payload = { ...payload, summary: { ...payload.summary, journaledIncome, journaledTotal: 0 } };
+    }
+
     return payload;
   }
 
@@ -1019,10 +1144,29 @@ export class ReportsService {
     }
 
     const allRows: any[] = payload.dataTable || [];
+    const categorySet = new Set<string>(allRows.map((r) => r.category).filter(Boolean));
+    try {
+      const settingsQuery =
+        parsedDealerId === 783
+          ? { dealerId: { $in: [785, 794, 783] } }
+          : { dealerId: parsedDealerId };
+      const settingsDocs = await this.dealerSettingsModel.find(settingsQuery).lean().exec();
+      for (const sd of settingsDocs) {
+        const cats = sd?.service?.openRoCategories;
+        if (Array.isArray(cats)) {
+          for (const c of cats) {
+            if (c) categorySet.add(String(c));
+          }
+        }
+      }
+    } catch {
+      // Fallback to row categories only
+    }
+
     const filterOptions = {
       makes: Array.from(new Set(allRows.map((r) => r.make).filter(Boolean))).sort(),
       departments: Array.from(new Set(allRows.map((r) => r.department).filter(Boolean))).sort(),
-      categories: Array.from(new Set(allRows.map((r) => r.category).filter(Boolean))).sort(),
+      categories: Array.from(categorySet).sort(),
       ageCats: Array.from(new Set(allRows.map((r) => r.age_cat).filter(Boolean))),
       advisors: Array.from(new Set(allRows.map((r) => r.advisor).filter(Boolean))).sort(),
       dealers: Array.from(new Set(allRows.map((r) => r.dealer).filter(Boolean))).sort(),
@@ -1220,6 +1364,34 @@ export class ReportsService {
     const make = this.isActiveFilter(filters?.make, ['Filter Makes']) ? filters.make.trim().toLowerCase() : '';
     const category = this.isActiveFilter(filters?.category, ['Filter Categories']) ? filters.category.trim().toLowerCase() : '';
 
+    // Load per-make subDays from DealerSettings (wtyAnalysisConfigs)
+    const makeSubDaysMap: Record<string, number> = {};
+    try {
+      const parsedDId = dealerId ? Number(dealerId) : 783;
+      const settingsQuery = parsedDId === 783
+        ? { dealerId: { $in: [783, 785, 794] } }
+        : { dealerId: parsedDId };
+      const settingsDocs = await this.dealerSettingsModel.find(settingsQuery).lean().exec();
+      for (const sd of settingsDocs) {
+        const configs: any[] = sd?.service?.wtyAnalysisConfigs || [];
+        for (const cfg of configs) {
+          const mk = String(cfg.make || '').toUpperCase();
+          if (mk && cfg.subDays != null) {
+            // Prefer child-dealer setting over group setting
+            if (!(mk in makeSubDaysMap) || parsedDId !== 783) {
+              makeSubDaysMap[mk] = Number(cfg.subDays) || 14;
+            }
+          }
+        }
+      }
+    } catch {
+      // Fall back to hardcoded 14 if settings unavailable
+    }
+    const getSubDays = (rowMake?: string): number => {
+      const mk = String(rowMake || '').toUpperCase();
+      return makeSubDaysMap[mk] ?? 14;
+    };
+
     const openRoDoc = await this.findReportFromDb('open-ro', dealerId, period);
     const openRows: any[] = openRoDoc?.dataTable || [];
     const filterOptions = {
@@ -1271,12 +1443,13 @@ export class ReportsService {
         }
         if (make && String(r.make || '').toLowerCase() !== make) continue;
 
+        const subDays = getSubDays(r.make);
         const lastClkIso = this.toIsoDate(r.last_clock_date);
         let st = 'No Tech Clocking';
-        let dueDays = 14;
+        let dueDays = subDays;
         if (lastClkIso) {
           const clkDate = new Date(`${lastClkIso}T00:00:00Z`);
-          dueDays = 14 - Math.round((refDateObj.getTime() - clkDate.getTime()) / 86400000);
+          dueDays = subDays - Math.round((refDateObj.getTime() - clkDate.getTime()) / 86400000);
           st = dueDays < 0 ? 'Sub Time Expired' : dueDays <= 3 ? 'Sub Due NOW' : 'In Progress';
         }
         const bk = bucketKey(r.age_cat);

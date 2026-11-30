@@ -12,6 +12,10 @@ import {
   MonthlyTarget,
   MonthlyTargetSchema,
 } from './schemas/report.schema';
+import {
+  DealerSettings,
+  DealerSettingsSchema,
+} from '../settings/schemas/dealer-settings.schema';
 
 @Module({
   imports: [
@@ -20,6 +24,7 @@ import {
       { name: SyncLog.name, schema: SyncLogSchema },
       { name: OpenRoNote.name, schema: OpenRoNoteSchema },
       { name: MonthlyTarget.name, schema: MonthlyTargetSchema },
+      { name: DealerSettings.name, schema: DealerSettingsSchema },
     ]),
   ],
   controllers: [ReportsController],

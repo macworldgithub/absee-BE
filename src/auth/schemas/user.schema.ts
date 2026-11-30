@@ -17,7 +17,7 @@ export class User {
   @Prop({ default: 'ADMIN' })
   role: string;
 
-  @Prop({ default: 'Booran Motors' })
+  @Prop({ default: 'Booran Cheltenham Group' })
   dealership: string;
 
   @Prop({ default: 783 })
@@ -25,6 +25,18 @@ export class User {
 
   @Prop({ default: true })
   isActive: boolean;
+
+  @Prop({ default: false })
+  twoFactorEnabled: boolean;
+
+  @Prop({ default: 'Home' })
+  defaultView: string;
+
+  @Prop({ default: true })
+  serviceAccess: boolean;
+
+  @Prop({ default: true })
+  partsAccess: boolean;
 
   @Prop({ type: Date, default: null })
   lastLogin: Date;
