@@ -1,0 +1,12 @@
+scripts/
+src/data/extract.py
+*.py
+__pycache__/
+erapower_downloads/
+erapower_service_downloads/
+test/
+coverage/
+.env
+.env.local
+.env.*.local
+
